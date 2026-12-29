@@ -130,6 +130,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let run = NSMenuItem(title: "立即巡检", action: #selector(runMonitor), keyEquivalent: "r")
         run.target = self
         menu.addItem(run)
+        let restore = NSMenuItem(title: "恢复后台三平台窗口", action: #selector(restoreTabs), keyEquivalent: "")
+        restore.target = self
+        menu.addItem(restore)
         menu.addItem(NSMenuItem.separator())
         let quit = NSMenuItem(title: "退出菜单栏图标", action: #selector(quitApp), keyEquivalent: "q")
         quit.target = self
@@ -184,7 +187,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for key in ["boss", "liepin", "zhilian"] {
             if let p = platforms()[key] as? [String: Any] {
                 let st = (p["status"] as? String) ?? "unknown"
-                if st == "offline" || st == "captcha" { out.append((p["name"] as? String) ?? key) }
+                if st == "offline" || st == "captcha" || st == "unknown" {
+                    let label = (p["name"] as? String) ?? key
+                    out.append("\(label)(\(statusText(st)))")
+                }
             }
         }
         return out
@@ -209,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         button.title = ""
         if !problemPlatforms().isEmpty {
             button.image = riceBowlIcon(.warn)
-            button.toolTip = "要饭指南 · " + problemPlatforms().joined(separator: "、") + " 掉线或需验证码"
+            button.toolTip = "要饭指南 · " + problemPlatforms().joined(separator: "、")
             return
         }
         button.image = riceBowlIcon(.ok)
@@ -221,7 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "online": return "在线"
         case "offline": return "掉线需扫码"
         case "captcha": return "需验证码"
-        default: return "未检测"
+        default: return "后台窗口未打开"
         }
     }
 
@@ -234,7 +240,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
            let plats = last["platforms"] as? [String: Any],
            let lp = plats[key] as? [String: Any],
            let s = lp["scanned"] as? Int { scanned = "\(s)" }
-        let dot = st == "online" ? "🟢" : (st == "offline" || st == "captcha" ? "🟡" : "⚪")
+        let dot = st == "online" ? "🟢" : "🟡"
         return "\(dot) \(label)：\(statusText(st)) · 实扫 \(scanned) 条 · 未读 \(unread)"
     }
 
@@ -304,6 +310,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.async {
                 self?.inspecting = false
                 self?.fetchState()
+            }
+        }.resume()
+    }
+
+    @objc func restoreTabs() {
+        guard let url = URL(string: baseURL + "/api/monitor/restore-tabs") else { return }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 20
+        URLSession.shared.dataTask(with: req) { [weak self] _, _, _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                self?.runMonitor()
             }
         }.resume()
     }

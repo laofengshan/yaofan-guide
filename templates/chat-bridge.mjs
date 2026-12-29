@@ -357,7 +357,7 @@ export async function sendJobReply(job, text) {
   const textJson = JSON.stringify(cleanText);
   let fillAndSendJs = "";
   if (job.platform === "boss") {
-    fillAndSendJs = `(() => {
+    const fillOnlyJs = `(() => {
       const txt = ${textJson};
       const input = document.querySelector('#chat-input, .chat-input[contenteditable=true], [contenteditable=true]');
       if (!input) return JSON.stringify({ ok: false, error: '未找到 BOSS 聊天输入框' });
@@ -372,6 +372,13 @@ export async function sendJobReply(job, text) {
       }
       input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: txt }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
+      return JSON.stringify({ ok: true });
+    })()`;
+    const fillRaw = runJsInChromeTab(patterns, fillOnlyJs);
+    const fillRes = parseChromeJson(fillRaw, pName);
+    if (!fillRes.ok) return { ok: false, error: fillRes.error || "BOSS 填充输入失败" };
+    await sleep(300);
+    fillAndSendJs = `(() => {
       const sendBtn = document.querySelector('button.btn-send, .chat-controls button.btn-v2.btn-sure-v2');
       if (!sendBtn) return JSON.stringify({ ok: false, error: '未找到 BOSS 发送按钮' });
       if (sendBtn.classList.contains('disabled') || sendBtn.disabled) {

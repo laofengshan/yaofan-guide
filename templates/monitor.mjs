@@ -209,13 +209,22 @@ function isSystemHint(text) {
   if (/您正在与.*沟通/.test(t)) return true;
   if (/你与该职位竞争者PK情况/.test(t)) return true;
   if (/^\[?(系统提示|温馨提示)\]?/.test(t)) return true;
+  if (/我们为您生成了合适的打招呼语|不支持此消息查看，请登录/.test(t)) return true;
+  return false;
+}
+
+function isMyOutgoingNotice(text) {
+  const t = String(text || "").replace(/\s+/g, " ").trim();
+  if (!t) return false;
+  if (/您的附件简历.*已发送给|附件简历.*已发送|已发送给\s*Bo/i.test(t)) return true;
+  if (/^\[(送达|已读|未读)\]/.test(t)) return true;
   return false;
 }
 
 function normalizeCompany(name) {
   return (name || "")
-    .replace(/（.*?）|\(.*?\)/g, "")
-    .replace(/北京|上海|中国|有限公司|有限责任公司|股份有限公司|科技|文化|体育|集团/g, "")
+    .replace(/[（）()]/g, "")
+    .replace(/北京|上海|中国|有限公司|有限责任公司|股份有限公司|科技|文化|体育|集团|服务|咨询/g, "")
     .replace(/\s+/g, "")
     .toLowerCase();
 }
@@ -231,7 +240,7 @@ function matchJob(jobs, platform, company, hrName) {
     return companyMatch && (hrMatch || !j.hrName || !normHr);
   });
   if (found) return found;
-  if (normHr) {
+  if (!normC && normHr) {
     found = jobs.find(j => j.platform === platform && j.stage !== "passed" && j.hrName && j.hrName.trim() === normHr);
   }
   return found || null;
@@ -263,20 +272,26 @@ function scrapeBoss() {
     "    seen.add(key);",
     "    let readStatus = 'delivered';",
     "    let isHrReply = false;",
+    "    let lastMessageRole = 'me';",
+    "    const isMyResumeNotice = /您的附件简历.*已发送给|已发送给\s*Bo/i.test(rawMsg);",
     "    if (fullText.includes('[已读]')) {",
     "      readStatus = 'read_no_reply';",
-    "    } else if (fullText.includes('[送达]') || fullText.includes('[未读]')) {",
+    "      lastMessageRole = 'me';",
+    "    } else if (fullText.includes('[送达]') || fullText.includes('[未读]') || isMyResumeNotice) {",
     "      readStatus = 'delivered';",
-    "    } else if (rawMsg.length > 0 && !rawMsg.startsWith('您好，我')) {",
+    "      lastMessageRole = 'me';",
+    "    } else if (rawMsg.length > 0 && !rawMsg.startsWith('您好，我') && !rawMsg.startsWith('不好意思') && !rawMsg.startsWith('好的')) {",
     "      readStatus = 'replied';",
     "      isHrReply = true;",
+    "      lastMessageRole = 'hr';",
     "    }",
     "    if (unread > 0) {",
     "      readStatus = 'replied';",
     "      isHrReply = true;",
+    "      lastMessageRole = 'hr';",
     "    }",
     "    const cleanMsg = rawMsg.replace(/^\[(送达|已读|未读)\]\s*/, '').slice(0, 180);",
-    "    items.push({ name, company, time, unread, readStatus, isHrReply, lastMsg: cleanMsg });",
+    "    items.push({ name, company, time, unread, readStatus, isHrReply, lastMessageRole, lastMsg: cleanMsg });",
     "  }",
     "  return JSON.stringify({ status: 'online', url, count: items.length, items: items.slice(0, 30) });",
     "})()"
@@ -363,38 +378,71 @@ function scrapeZhilian() {
   }
 }
 
+function openLiepinImDrawer() {
+  const js = [
+    "(() => {",
+    "  const existing = document.querySelectorAll('.im-ui-contact-list-item').length;",
+    "  if (existing > 0) return 'already-open:' + existing;",
+    "  const btn = document.querySelector('.im-ui-basic-entry');",
+    "  if (btn) { btn.click(); return 'clicked'; }",
+    "  return 'no-entry';",
+    "})()"
+  ].join("\n");
+  return runJsInChromeTab(["c.liepin.com", "liepin.com"], js);
+}
+
 function scrapeLiepin() {
   const js = [
     "(() => {",
     "  const url = location.href;",
-    "  const text = (document.body.innerText || '').slice(0, 1200);",
     "  if (/captcha|verify|安全验证/.test(url + ' ' + document.title)) {",
     "    return JSON.stringify({ status: 'captcha', url, items: [] });",
     "  }",
-    "  if (url.includes('login') || text.includes('立即登录') || text.includes('手机验证码登录')) {",
+    "  if (url.includes('passport.liepin.com') || url.includes('/login')) {",
     "    return JSON.stringify({ status: 'offline', url, items: [] });",
     "  }",
-    "  const markers = " + JSON.stringify((loadConfig().liepinLoginMarkers || []).concat(['我的首页'])) + ";",
-    "  const loggedIn = markers.some(m => m && text.includes(m)) || url.includes('c.liepin.com');",
+    "  const loggedIn = !!(document.querySelector('.im-ui-basic-entry, .im-ui-contact-list-item, [class*=header-quick-menu], [class*=user], [class*=avatar]') || (document.body.innerText || '').includes('退出') || (document.body.innerText || '').includes('简历'));",
+    "  if (!loggedIn) return JSON.stringify({ status: 'offline', url, items: [] });",
+    "  const nodes = Array.from(document.querySelectorAll('.im-ui-contact-list-item'));",
+    "  const seen = new Set();",
     "  const items = [];",
-    "  const chatNodes = Array.from(document.querySelectorAll('[class*=chat-item], [class*=session-item], [class*=contact-item], .im-list li'));",
-    "  for (const el of chatNodes.slice(0, 25)) {",
-    "    const t = (el.innerText || '').replace(/\s+/g, ' ').trim();",
-    "    if (!t || t.length < 4) continue;",
-    "    const unreadEl = el.querySelector('[class*=badge], [class*=unread], [class*=count]');",
-    "    const unread = unreadEl ? (parseInt(unreadEl.innerText, 10) || 0) : 0;",
-    "    items.push({",
-    "      name: t.split(' ')[0] || '',",
-    "      company: '',",
-    "      time: '',",
-    "      unread,",
-    "      readStatus: unread > 0 ? 'replied' : (t.includes('已读') ? 'read_no_reply' : 'delivered'),",
-    "      isHrReply: unread > 0,",
-    "      lastMsg: t.slice(0, 160)",
-    "    });",
+    "  for (const el of nodes.slice(0, 30)) {",
+    "    const name = (el.querySelector('.im-ui-contact-title-name')?.innerText || '').trim();",
+    "    const sub = (el.querySelector('.im-ui-contact-title-sub')?.innerText || '').trim();",
+    "    const company = sub.includes('·') ? sub.split('·').slice(1).join('·').trim() : sub;",
+    "    const time = (el.querySelector('.contact-time')?.innerText || '').trim();",
+    "    const rawMsg = (el.querySelector('.im-ui-contact-item-message')?.innerText || '').replace(/\s+/g, ' ').trim();",
+    "    const badgeEl = el.querySelector('sup.ant-im-badge-count, .ant-im-badge-count');",
+    "    const unread = badgeEl ? (parseInt(badgeEl.getAttribute('title') || badgeEl.innerText || '0', 10) || 0) : 0;",
+    "    const key = name + '|' + company;",
+    "    if (!name || seen.has(key)) continue;",
+    "    seen.add(key);",
+    "    let readStatus = 'delivered';",
+    "    let isHrReply = false;",
+    "    let lastMessageRole = 'me';",
+    "    let cleanMsg = rawMsg;",
+    "    if (rawMsg.startsWith('[未读]')) {",
+    "      readStatus = 'delivered';",
+    "      lastMessageRole = 'me';",
+    "      cleanMsg = rawMsg.replace(/^\[未读\]\s*/, '');",
+    "    } else if (rawMsg.startsWith('[已读]')) {",
+    "      readStatus = 'read_no_reply';",
+    "      lastMessageRole = 'me';",
+    "      cleanMsg = rawMsg.replace(/^\[已读\]\s*/, '');",
+    "    } else if (unread > 0 || (rawMsg.length > 0 && !rawMsg.startsWith('这是我的简历'))) {",
+    "      readStatus = 'replied';",
+    "      isHrReply = true;",
+    "      lastMessageRole = 'hr';",
+    "    }",
+    "    if (unread > 0) {",
+    "      readStatus = 'replied';",
+    "      isHrReply = true;",
+    "      lastMessageRole = 'hr';",
+    "    }",
+    "    items.push({ name, company, time, unread, readStatus, isHrReply, lastMessageRole, lastMsg: cleanMsg.slice(0, 180) });",
     "  }",
-    "  const note = items.length > 0 ? ('在线，已读取 ' + items.length + ' 条会话') : '在线（当前停留在猎聘首页，打开猎聘消息抽屉或会话页即可同步细状态）';",
-    "  return JSON.stringify({ status: loggedIn ? 'online' : 'offline', url, count: items.length, note, items });",
+    "  const note = items.length > 0 ? ('在线，已扫描 ' + items.length + ' 条会话') : '在线（猎聘消息抽屉未加载出联系人）';",
+    "  return JSON.stringify({ status: 'online', url, count: items.length, note, items });",
     "})()"
   ].join("\n");
 
@@ -479,12 +527,21 @@ function applyResults(results, meta) {
         const prevReply = existing.latestReply;
         existing.lastCheckedAt = checkedAt;
 
-        if (item.isHrReply) {
+        const msgIsSystem = isSystemHint(item.lastMsg);
+        const msgIsMine = isMyOutgoingNotice(item.lastMsg) || item.lastMessageRole === "me";
+        const realHrReply = Boolean(item.isHrReply) && !msgIsSystem && !msgIsMine;
+        const hasUnread = Number(item.unread) > 0;
+        if (realHrReply || hasUnread) {
           existing.readStatus = "replied";
           if (existing.stage === "greeted" || existing.stage === "resume_sent" || existing.stage === "pending") {
             existing.stage = "replied";
           }
-          if (item.lastMsg && !isSystemHint(item.lastMsg) && item.lastMsg !== prevReply) {
+          const isBrandNewMsg = Boolean(item.lastMsg && !msgIsSystem && !msgIsMine && item.lastMsg !== prevReply);
+          if (isBrandNewMsg || (hasUnread && existing.needsMyReply !== true)) {
+            existing.lastMessageRole = "hr";
+            existing.needsMyReply = true;
+          }
+          if (isBrandNewMsg) {
             existing.latestReply = item.lastMsg;
             existing.lastStatusChangeAt = checkedAt;
             existing.timeline.push({
@@ -500,6 +557,10 @@ function applyResults(results, meta) {
               reply: item.lastMsg
             });
           }
+        } else if (msgIsMine && !hasUnread) {
+          if (existing.needsMyReply !== true) existing.lastMessageRole = "me";
+        } else if (msgIsSystem && !existing.lastMessageRole) {
+          existing.lastMessageRole = "system";
         } else if (item.readStatus === "read_no_reply" && prevRead !== "read_no_reply" && prevRead !== "replied") {
           existing.readStatus = "read_no_reply";
           existing.lastStatusChangeAt = checkedAt;
@@ -711,7 +772,14 @@ export async function runMonitor(options = {}) {
 
     const results = {};
     const retried = {};
+    const lpOpen = openLiepinImDrawer();
+    if (lpOpen === "clicked") await sleep(2000);
+
     for (const key of ["boss", "liepin", "zhilian"]) {
+      if (key === "liepin") {
+        const lpOpen2 = openLiepinImDrawer();
+        if (lpOpen2 === "clicked") await sleep(2000);
+      }
       let res = SCRAPERS[key]();
       const tabs = reloadEvidence ? reloadEvidence[key] || [] : null;
       if (tabs && tabs.length === 0 && res.status !== "unknown") {

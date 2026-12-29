@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { fetchJobChat, sendJobReply, sendJobResume, focusChromeTab, isSystemHint } from "./chat-bridge.mjs";
 import { loadConfig, resumeMap, normalizeResumeKey, resumeLabel, scheduleMinutes } from "./config.mjs";
 
@@ -198,7 +198,7 @@ function computeDerived(data) {
     }
   }
 
-  const urgentReplies = activeJobs.filter(j => (j.stage === "replied" || j.readStatus === "replied") && !["resume_sent", "sent_resume", "interview", "offer"].includes(j.stage) && !j.resumeSent);
+  const urgentReplies = activeJobs.filter(j => j.ignored !== true && j.needsMyReply === true);
   const activeChats = activeJobs.filter(j =>
     j.stage === "replied" ||
     j.stage === "interview" ||
@@ -322,6 +322,80 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (pathname === "/api/monitor/restore-tabs" && req.method === "POST") {
+      const script = `
+tell application "Google Chrome"
+  if not running then launch
+  set hasBoss to false
+  set hasLiepin to false
+  set hasZhilian to false
+  set targetWin to missing value
+  repeat with w in windows
+    repeat with t in tabs of w
+      set u to URL of t
+      if u contains "zhipin.com/web/geek/chat" then
+        set hasBoss to true
+        set targetWin to w
+      else if u contains "liepin.com" and u does not contain "wow.liepin.com" then
+        set hasLiepin to true
+        set targetWin to w
+      else if u contains "i.zhaopin.com/im" then
+        set hasZhilian to true
+        set targetWin to w
+      end if
+    end repeat
+  end repeat
+  set restored to ""
+  if (not hasBoss) or (not hasLiepin) or (not hasZhilian) then
+    if targetWin is missing value then
+      set targetWin to make new window
+      set firstUsed to false
+    else
+      set firstUsed to true
+    end if
+    if not hasBoss then
+      if not firstUsed then
+        set URL of active tab of targetWin to "https://www.zhipin.com/web/geek/chat"
+        set firstUsed to true
+      else
+        make new tab at end of tabs of targetWin with properties {URL:"https://www.zhipin.com/web/geek/chat"}
+      end if
+      set restored to restored & "boss,"
+    end if
+    if not hasLiepin then
+      if not firstUsed then
+        set URL of active tab of targetWin to "https://c.liepin.com/"
+        set firstUsed to true
+      else
+        make new tab at end of tabs of targetWin with properties {URL:"https://c.liepin.com/"}
+      end if
+      set restored to restored & "liepin,"
+    end if
+    if not hasZhilian then
+      if not firstUsed then
+        set URL of active tab of targetWin to "https://i.zhaopin.com/im"
+        set firstUsed to true
+      else
+        make new tab at end of tabs of targetWin with properties {URL:"https://i.zhaopin.com/im"}
+      end if
+      set restored to restored & "zhilian,"
+    end if
+    try
+      set minimized of targetWin to true
+    end try
+  end if
+  return restored
+end tell
+`;
+      try {
+        const out = execFileSync("osascript", ["-e", script], { encoding: "utf8", timeout: 15000 }).trim();
+        const restored = out ? out.split(",").filter(Boolean) : [];
+        return sendJson(res, 200, { ok: true, restored, message: restored.length ? ("已补开后台标签页：" + restored.join("、")) : "三个平台标签页均已在后台运行" });
+      } catch (err) {
+        return sendJson(res, 500, { ok: false, error: err.message || "恢复后台窗口失败" });
+      }
+    }
+
     if (pathname === "/api/chrome/focus" && req.method === "POST") {
       const body = await parseBody(req);
       const r = focusChromeTab(body.platform);
@@ -372,6 +446,8 @@ const server = http.createServer(async (req, res) => {
       if (!result.ok) return sendJson(res, 400, result);
       const now = nowIsoSh();
       job.lastStatusChangeAt = now;
+      job.lastMessageRole = "me";
+      job.needsMyReply = false;
       job.timeline = job.timeline || [];
       job.timeline.push({ at: now, type: "reply_sent", text: "直接回复 HR：" + text.slice(0, 120) });
       if (result.latestHrReply && !isSystemHint(result.latestHrReply)) {
@@ -437,6 +513,10 @@ const server = http.createServer(async (req, res) => {
         changes.push(`阅读状态：${job.readStatus} → ${patch.readStatus}`);
         job.readStatus = patch.readStatus;
         job.lastStatusChangeAt = nowIsoSh();
+      }
+      if (typeof patch.needsMyReply === "boolean") {
+        job.needsMyReply = patch.needsMyReply;
+        if (!patch.needsMyReply) changes.push("标为已处理（清除待回复红点）");
       }
       if (typeof patch.notes === "string") job.notes = patch.notes;
       if (typeof patch.latestReply === "string") job.latestReply = patch.latestReply;
