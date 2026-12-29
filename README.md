@@ -338,20 +338,22 @@ Chrome 中已登录的招聘网页
 
 ## 多谢多谢
 
-「要饭指南」在构思功能、交互设计和低风控协作模式时，明确参考和借鉴了以下优秀的开源项目与设计规范，特此致谢，多谢多谢：
+「要饭指南」在构思架构、功能模块和交互细节时，明确参考和借鉴了以下开源项目与设计规范，按具体参考的模块与功能列明如下，多谢多谢：
 
-### 求职看板与交互设计参考
-- [bacobjarton/Simple-Job-Search-Tracker](https://github.com/bacobjarton/Simple-Job-Search-Tracker) — 轻量化本地求职追踪与简洁台账设计思路
-- [OpenFuckJob/FuckJob](https://github.com/OpenFuckJob/FuckJob)（OfferFlow） — 多阶段求职泳道、转化漏斗与「今日行动」优先面板思路
-- [YanQuan-dozzy/Boss-Claw](https://github.com/YanQuan-dozzy/Boss-Claw) — 国内招聘平台本地化轻量协作工具理念
-- [zyangpm/Job-Track](https://github.com/zyangpm/Job-Track) — 表格 / 看板双视图切换、全局快捷键搜索与数据导出备份思路
-
-### 国内平台低风控副驾驶思路参考
-- [rockbenben/ai-job-search-cn](https://github.com/rockbenben/ai-job-search-cn) — 覆盖国内多平台的按需搜岗、打分与「AI 拟稿 + 人工确认发送」低风控模式
-- [qghjw1216-netizen/job-filter-assistant](https://github.com/qghjw1216-netizen/job-filter-assistant) — 被动分析岗位 JD 并生成定制化招呼语的副驾驶思路
-
-### 界面质感与设计工程参考
-- [emilkowalski/skills](https://github.com/emilkowalski/skills) — Emil Kowalski 的设计工程规范（排版层级、等宽数字 `tabular-nums`、柔和多层阴影与克制微交互）
+- [bacobjarton/Simple-Job-Search-Tracker](https://github.com/bacobjarton/Simple-Job-Search-Tracker)
+  - **参考模块 / 功能**：纯本地零数据库轻量架构（本地 Node.js + 单文件 `data.json` 持久化台账），以及单岗跳过归因标签与极简状态追踪字段设计。
+- [OpenFuckJob/FuckJob](https://github.com/OpenFuckJob/FuckJob)（OfferFlow）
+  - **参考模块 / 功能**：首页「今日行动」优先待办面板（自动聚合 HR 刚回复、已读超 48 小时待跟进、待发自荐邮件）、6 阶段求职泳道看板（打招呼 → 发简历 → HR 回复 → 面试 → Offer → 已 Pass），以及多版本简历转化漏斗统计模块。
+- [zyangpm/Job-Track](https://github.com/zyangpm/Job-Track)
+  - **参考模块 / 功能**：「明细表格 / 泳道看板」一键双视图切换、`⌘K` 全局快捷键秒搜（覆盖公司、岗位、开场白与备注），以及台账一键导出 CSV / JSON 本地备份功能。
+- [YanQuan-dozzy/Boss-Claw](https://github.com/YanQuan-dozzy/Boss-Claw)
+  - **参考模块 / 功能**：面向国内招聘平台的本地浏览器协作思路与轻量化后台巡检定位。
+- [rockbenben/ai-job-search-cn](https://github.com/rockbenben/ai-job-search-cn)
+  - **参考模块 / 功能**：`SKILL.md` 里的国内多平台（BOSS直聘 / 猎聘 / 智联）按需筛岗打分流程，以及「AI 拟稿、人工确认后再发」的低风控半自动副驾驶机制。
+- [qghjw1216-netizen/job-filter-assistant](https://github.com/qghjw1216-netizen/job-filter-assistant)
+  - **参考模块 / 功能**：被动读取岗位 JD 并在发送前按岗位内容差异化生成定制开场白的副驾驶交互思路。
+- [emilkowalski/skills](https://github.com/emilkowalski/skills)
+  - **参考模块 / 功能**：主看板与引导页（`public/styles.css`、`setup.html`）的整体 UI 视觉与交互打磨，包括字体排版层级、数据指标等宽数字（`tabular-nums`）、柔和多层阴影与克制微动效。
 
 ## License
 
