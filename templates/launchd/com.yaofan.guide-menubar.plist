@@ -12,7 +12,7 @@
   <key>EnvironmentVariables</key>
   <dict>
     <key>YAOFAN_PORT</key>
-    <string>8788</string>
+    <string>5720</string>
   </dict>
   <key>RunAtLoad</key>
   <true/>

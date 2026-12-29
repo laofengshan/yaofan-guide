@@ -18,14 +18,49 @@
 
 ---
 
+## 快速开始（全程最多复制粘贴 1 次）
+
+不需要手动改 JSON、不需要来回复制粘贴七八步。安装完成后会**自动在浏览器弹出 4 步网页问卷**，填称呼/城市/简历、一键检测 Chrome 开关、一键打开三平台后台窗口、一键安装开机自启与 Mac 右上角小饭盆，全在网页里点选搞定。
+
+### 方式 A · 让你的 AI 助手一键装（推荐，支持 Grok / Muse / Cursor / Claude Code 等）
+
+只复制下面这一段口令，直接发给你的 AI 助手：
+
+```text
+请帮我安装并启动 GitHub 开源项目 https://github.com/laofengshan/yaofan-guide（要饭指南）：
+1. 检查我本机的 macOS 与 Node.js（>=18）环境；如果缺少 Node.js，先告诉我怎么装。
+2. 直接执行一键安装脚本：curl -fsSL https://raw.githubusercontent.com/laofengshan/yaofan-guide/main/install.sh | bash
+   （或将仓库克隆后把 templates/ 同步到 ~/Tools/yaofan-guide，运行 node init.mjs 并以后台方式启动端口 5720 的 server.mjs）。
+3. 确认 http://localhost:5720/api/setup/status 返回正常后，自动在我的浏览器里弹出 http://localhost:5720/setup.html 引导问卷页面，后面的偏好与简历我自己点选完成即可。
+```
+
+### 方式 B · 自己动手装（1 行命令，或零命令双击）
+
+- **1 行终端命令（只复制粘贴 1 次）**：打开 macOS「终端」粘贴回车，跑完自动弹出浏览器 4 步问卷：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/laofengshan/yaofan-guide/main/install.sh | bash
+```
+
+- **零命令双击安装**：点仓库右上角 **Code → Download ZIP** 下载并解压，直接双击文件夹里的 **`双击启动-要饭指南.command`**，同样自动启动本地服务并弹出 4 步网页问卷（已配置过则会直接打开主看板 `http://localhost:5720/`）。
+
+> 后续所有设置都在弹出的 **4 步网页问卷（`/setup.html`）** 里点选完成，不用再敲第二行命令：
+> 1. **基本偏好**：称呼、常驻城市与通勤片区、期望薪资、是否自动标红英语高要求岗位；
+> 2. **多版本简历**：配置 1–3 套简历名称与本地 PDF 路径（也可点「稍后再填」跳过）；
+> 3. **浏览器与三平台准备**：自动检测 Chrome「允许 Apple 事件中的 JavaScript」是否开启，一键在后台打开 BOSS / 猎聘 / 智联登录窗口；
+> 4. **常驻与小饭盆**：勾选「开机自启后台巡检」与「Mac 右上角小饭盆心跳图标」，点击完成直达看板。
+
+---
+
 ## 目录
 
+- [快速开始（全程最多复制粘贴 1 次）](#快速开始全程最多复制粘贴-1-次)
 - [这是什么](#这是什么)
 - [为什么做「要饭指南」](#为什么做要饭指南)
 - [核心亮点](#核心亮点)
 - [背后用到的基础能力](#背后用到的基础能力)
 - [五步求职闭环](#五步求职闭环)
-- [从零开始的详细配置指南](#从零开始的详细配置指南)
+- [运行前提与权限说明](#运行前提与权限说明)
 - [Token 消耗与费用预估](#token-消耗与费用预估)
 - [配置文件说明](#配置文件说明)
 - [架构与目录说明](#架构与目录说明)
@@ -33,6 +68,7 @@
 - [已知缺点](#已知缺点)
 - [常见问题](#常见问题)
 - [Roadmap](#roadmap)
+- [更新日志](#更新日志)
 - [License](#license)
 
 ---
@@ -41,7 +77,7 @@
 
 「要饭指南」是一套**只运行在你自己电脑上**的求职辅助工具，加上一份给 AI Agent 看的说明书（[`SKILL.md`](./SKILL.md)）。
 
-- **本地看板**：一个只监听 `127.0.0.1` 的网页，把各个招聘平台的投递进度放在一张表里。
+- **本地看板**：一个只监听 `127.0.0.1`（默认端口 `5720`）的网页，把各个招聘平台的投递进度放在一张表里。
 - **本地巡检**：后台每半小时真实刷新一次招聘网站的消息页，看看有没有已读、有没有 HR 回复、有没有掉线。
 - **菜单栏心跳**：Mac 右上角一颗小灯，有动静一眼就能看到。
 - **AI Skill**：告诉 AI 怎么帮你改简历、筛岗位、写开场白、整理 HR 回复，以及**哪些事必须等你点头**。
@@ -67,7 +103,7 @@
 | 🧾 **多版简历按公司类型分投，还能对比效果** | 不同类型的公司投不同版本的简历。看板按版本统计投递数、已读率和回复率，哪版更好用一眼就能看出来。 |
 | ✍️ **一岗一套定制开场白** | 结合每家公司的岗位要求，挑出你最对得上的经历，一家写一套，拒绝群发模板。 |
 | 📋 **四渠道统一看板** | BOSS直聘、猎聘、智联招聘 + 可选的邮箱自荐，收进同一张本地台账，覆盖待投 → 打招呼 → 发简历 → HR 回复 → 面试 → Offer。 |
-| 🚦 **半小时真巡检 + 菜单栏三色心跳 + 系统弹窗** | 后台每半小时真实刷新检查，关掉网页也照常运行。菜单栏小灯：🟢 正常 / 🔴 有 HR 回复 / 🟡 掉线或需要验证 / ⚪ 本地服务离线。 |
+| 🚦 **半小时真巡检 + 菜单栏三色心跳 + 系统弹窗** | 后台每半小时真实刷新检查，关掉网页也照常运行。菜单栏小灯：🟢 正常 / 🔴 有 HR 回复 / 🟡 掉线、验证码或后台窗口关闭 / ⚪ 本地服务离线。 |
 | 🛑 **不越界代回 HR** | 抓到 HR 新回复，只整理对方说了什么、拟好回复建议，**绝不擅自发出**，等你确认才发。 |
 | 🔒 **数据纯本地，零上传** | 台账、简历、配置都只存在你自己的电脑里，服务只监听本机地址。 |
 | 🪙 **平静期 0 Token** | 定时巡检、状态记录、弹通知全部由本地代码完成，不调用 AI。 |
@@ -81,7 +117,7 @@
 3. **macOS 后台常驻（launchd）**：登录后自动启动本地服务和菜单栏小灯，关掉网页也继续巡检。
 4. **macOS 原生菜单栏与通知**：用 Swift 写的菜单栏心跳小灯，加上系统通知弹窗。
 5. **可选的邮箱联动**：看板提供邮箱自荐队列和草稿生成；真正的发送和读取回复，由接入了邮箱的 AI 完成，并在发送前请你确认。
-6. **能操作本机的 AI Agent**：负责安装配置、改简历、筛岗、写开场白和整理回复。
+6. **能操作本机的 AI Agent**：负责改简历、筛岗、写开场白和整理回复。
 
 ## 五步求职闭环
 
@@ -98,132 +134,17 @@
 
 > 说明：目前代码里已经实现了「多版简历记录与效果对比」「台账」「巡检」「菜单栏」「HR 对话读取与经确认后的发送」。**按岗位自动改简历、自动筛岗和自动写开场白由 AI 按 `SKILL.md` 的流程完成**，其中自动改简历仍在持续完善。
 
-## 从零开始的详细配置指南
-
-下面按「电脑上什么都没配置过」的情况来写。最简单的方式是：**把这个仓库地址或文件夹交给你的 AI，让它按 [`SKILL.md`](./SKILL.md) 一步步帮你装**；也可以自己照着做。
-
-### 第 0 步：先看看需要准备什么
+## 运行前提与权限说明
 
 | 项目 | 是否必需 | 说明 |
 |---|---|---|
-| macOS 电脑 | 完整功能必需 | Chrome 自动巡检、菜单栏心跳、系统通知和后台常驻都基于 macOS。网页看板本身可以在其他系统打开，但巡检不能直接跨平台。 |
-| 能操作本机文件和命令的 AI Agent | 推荐 | 只支持网页聊天、不能操作本机的 AI，无法独立完成安装和巡检。 |
-| Node.js（建议 18 或更高，推荐 LTS） | 必需 | 本地服务和巡检只使用 Node.js 内置模块。 |
-| Google Chrome | 巡检必需 | 需要你自己登录招聘网站网页版。 |
-| Xcode Command Line Tools（Swift） | 可选 | 只有需要菜单栏小灯时才需要。 |
-| 邮箱连接 | 可选 | 只有想用邮箱自荐时才需要。 |
-| 一份基础简历 + 投递用 PDF | 必需 | 用于改简历和投递。 |
+| macOS 电脑 | 完整功能必需 | Chrome 自动巡检、菜单栏心跳、系统通知和后台常驻都基于 macOS。网页看板本身可以在其他系统打开。 |
+| Node.js（>= 18） | 必需 | 仅用 Node.js 内置模块，无第三方依赖。缺少时可从 [nodejs.org](https://nodejs.org) 下载或 `brew install node`。 |
+| Google Chrome | 巡检必需 | 需自行登录 BOSS / 猎聘 / 智联，并在 Chrome 菜单栏打开一次 **显示 → 开发者 → 允许 Apple 事件中的 JavaScript**（问卷第 3 步会自动检测）。 |
+| Xcode Command Line Tools | 可选 | 仅编译菜单栏小饭盆时需要（`xcode-select --install`）。 |
+| macOS 自动化与通知权限 | 首次弹窗允许 | 首次巡检时允许控制 Google Chrome / System Events 即可。 |
 
-### 第 1 步：安装 Node.js
-
-从 [Node.js 官网](https://nodejs.org) 下载 LTS 版本安装，然后在「终端」里确认：
-
-```bash
-node -v
-```
-
-能看到版本号（例如 `v20.x.x`）就可以了。
-
-### 第 2 步：下载并放置项目
-
-下载仓库 ZIP 并解压，或者：
-
-```bash
-git clone <仓库地址> yaofan-guide-skill
-```
-
-把 `templates/` 目录里的内容复制到你的工作目录，例如：
-
-```bash
-mkdir -p ~/Tools/yaofan-guide
-cp -R yaofan-guide-skill/templates/. ~/Tools/yaofan-guide/
-cd ~/Tools/yaofan-guide
-```
-
-如果 AI 需要访问这个目录，请在 macOS 弹出提示时允许。
-
-### 第 3 步：初始化你自己的配置和台账
-
-```bash
-node init.mjs          # 生成 config.json 和空的 data.json
-# 或
-node init.mjs --demo   # 生成 config.json，并放入 3 条虚构示例岗位，方便先看看界面
-```
-
-已存在的文件不会被覆盖。
-
-### 第 4 步：填写个人资料和求职偏好
-
-打开 `config.json`，填写：
-
-- `profile.displayName`：自荐信落款（可以留空）
-- `profile.locationBase`：所在城市 / 常驻区域（可以留空）
-- `resumeVersions`：你的每一版简历
-  - `label`：版本名称，例如「方向 A 版」
-  - `subtitle`：适合哪类公司
-  - `filename`：PDF 文件名
-  - `matchKeyword`：这个文件在招聘网站「附件简历」列表里显示的关键词，用于自动选中对应版本
-  - `emailIntro`：这一版对应的一段自我介绍，用于生成自荐信草稿
-- `preferences`：目标岗位、目标城市、通勤范围、期望薪资、避坑底线
-- `schedule`：巡检时段和间隔，默认每天 09:00–22:30、每 30 分钟一次
-
-把投递用的 PDF 放进 `resumes/` 文件夹，文件名与 `filename` 一致。
-
-### 第 5 步：准备 Chrome
-
-1. 安装 Google Chrome。
-2. **自己**登录要使用的 BOSS直聘、猎聘、智联招聘网页版（可以只用其中一个或几个）。不需要把密码告诉 AI。
-3. 保持 Chrome 运行，并保留各平台的消息标签页：
-   - BOSS直聘聊天页：`zhipin.com/web/geek/chat`
-   - 猎聘：`liepin.com`
-   - 智联招聘消息页：`i.zhaopin.com/im`
-4. 打开一次开关：Chrome 菜单栏 **「显示」→「开发者」→「允许 Apple 事件中的 JavaScript」**（英文界面为 View → Developer → Allow JavaScript from Apple Events）。
-
-### 第 6 步：授权 macOS 权限
-
-- **自动化**：首次巡检时，macOS 会询问是否允许控制「Google Chrome」，巡检还会用到「System Events」。请点允许。之后可以在「系统设置 → 隐私与安全性 → 自动化」里查看。手动运行和后台运行可能是不同的发起程序，如果手动巡检正常、后台巡检失败，需要分别检查。
-- **通知**：在「系统设置 → 通知」中允许通知。通知由脚本发送，可能显示为「脚本编辑器」。如果开着「专注模式」，通知可能不会弹出。
-- **文件访问**：如果项目放在桌面、文稿或下载文件夹，macOS 可能额外请求文件访问权限。
-
-### 第 7 步：启动看板
-
-```bash
-node server.mjs
-```
-
-浏览器打开 <http://127.0.0.1:8788>。
-
-### 第 8 步：后台常驻（推荐）
-
-```bash
-bash scripts/install-launchd.sh
-```
-
-之后登录 Mac 会自动启动本地服务，关掉看板网页也会按时巡检。想取消时运行 `bash scripts/uninstall-launchd.sh`（不会删除你的数据）。
-
-### 第 9 步：菜单栏心跳小灯（可选）
-
-```bash
-xcode-select --install      # 如果还没装命令行工具
-bash menubar/build.sh
-bash scripts/install-launchd.sh --menubar
-```
-
-### 第 10 步：邮箱自荐（可选）
-
-- 看板的「邮箱」页可以填写 HR 邮箱、公司和岗位，自动生成自荐信草稿并加入待发队列。
-- 真正发送邮件、读取对方回复，需要 AI 具备邮箱连接能力。当前同步接口按常见邮箱联动方式设计，其他邮箱可以按需适配。
-- 完全不用邮箱，也不影响招聘平台巡检。
-- 邮件发送前同样需要你确认。
-
-### 第 11 步：首次检查
-
-- [ ] 打开看板，确认显示的是空台账或示例数据，而不是别人的数据。
-- [ ] 点击「立即巡检」，确认各平台读取成功，并且 Chrome 没有被切到前台。
-- [ ] 检查菜单栏小灯和系统通知。
-- [ ] 关闭看板网页，确认后台仍在运行。
-- [ ] 保持 Mac 开机、联网且不休眠。关机、睡眠或退出登录时无法按时巡检。
-- [ ] 遇到掉线、扫码登录或验证码，由你本人处理。
+> 想先看示例数据再决定？在工作目录 `~/Tools/yaofan-guide` 运行 `node init.mjs --demo` 可生成 3 条虚构示例岗位。想卸载后台常驻，运行 `bash scripts/uninstall-launchd.sh`（不会删除你的数据）。
 
 ## Token 消耗与费用预估
 
@@ -273,10 +194,11 @@ bash scripts/install-launchd.sh --menubar
 
 ## 配置文件说明
 
-`config.example.json`（复制为 `config.json` 后修改）：
+通过 4 步网页问卷（`/setup.html`）填写的内容会自动保存到 `config.json`，也可以按需手动编辑：
 
 ```json
 {
+  "setupCompleted": true,
   "profile": { "displayName": "", "locationBase": "", "subtitle": "本地 AI 求职中枢" },
   "resumeVersions": [
     {
@@ -285,6 +207,7 @@ bash scripts/install-launchd.sh --menubar
       "shortLabel": "方向 A",
       "subtitle": "适合 A 类公司",
       "filename": "简历_方向A版.pdf",
+      "localPath": "",
       "matchKeyword": "方向A",
       "emailIntro": ""
     }
@@ -292,35 +215,39 @@ bash scripts/install-launchd.sh --menubar
   "defaultResumeVersion": "version-a",
   "liepinLoginMarkers": ["我的首页"],
   "schedule": { "start": "09:00", "end": "22:30", "intervalMinutes": 30 },
-  "port": 8788,
+  "port": 5720,
   "preferences": {
     "targetRoles": [],
     "targetCity": "",
     "commuteNote": "",
     "expectedSalary": "",
+    "flagHighEnglish": true,
     "avoidRules": []
   }
 }
 ```
 
-- 简历版本数量不限，可以是 1 版、2 版或更多。
+- 简历版本数量不限，问卷支持快速配置 1–3 版，手动编辑可继续扩展。
 - `liepinLoginMarkers`：猎聘页面上能说明「已登录」的文字。默认用「我的首页」；如果你的页面显示的是昵称，也可以把自己的昵称加进去。
-- 端口：服务读取环境变量 `PORT`，没有时读取 `config.json` 的 `port`，默认 8788。菜单栏小灯读取环境变量 `YAOFAN_PORT`，修改端口时两边要一致。
+- 端口：服务读取环境变量 `PORT`，没有时读取 `config.json` 的 `port`，默认 `5720`（可通过 `http://localhost:5720` 访问；若在 `/etc/hosts` 添加 `127.0.0.1 yaofan.720`，小饭盆会自动优先打开 `http://yaofan.720:5720`）。菜单栏小灯读取环境变量 `YAOFAN_PORT`，修改端口时两边保持一致。
 
 可选自定义头像：把图片放到 `public/avatar.png` 或 `public/avatar.jpg`，看板左上角会自动使用它；没有就显示默认的饭碗图标。
 
 ## 架构与目录说明
 
 ```
-yaofan-guide-skill/
-├── SKILL.md                     # 给 AI Agent 的操作说明（五步闭环 + 从零初始化 + 确认边界）
+yaofan-guide/
+├── install.sh                   # 一行命令安装并弹出 4 步网页问卷
+├── 双击启动-要饭指南.command     # macOS 下载 ZIP 后双击即用的启动器
+├── SKILL.md                     # 给 AI Agent 的操作说明（五步闭环 + 确认边界）
 ├── README.md                    # 本介绍页
+├── CHANGELOG.md                 # 更新日志
 ├── LICENSE                      # MIT
 ├── assets/
 │   ├── github-cover.png         # GitHub 封面 / Social Preview
 │   └── icon.svg                 # 默认饭碗图标
-└── templates/                   # 通用代码模板（复制到你的工作目录使用）
-    ├── server.mjs               # 本地看板服务 + 定时调度 + API
+└── templates/                   # 通用代码模板（安装时同步到 ~/Tools/yaofan-guide）
+    ├── server.mjs               # 本地看板服务 + 引导问卷 API + 定时调度
     ├── monitor.mjs              # 巡检：静默刷新 Chrome 标签页、读取状态、发送通知
     ├── chat-bridge.mjs          # 读取 HR 对话、在确认后发送回复或简历
     ├── config.mjs               # 读取 config.json（没有则用 config.example.json）
@@ -329,12 +256,13 @@ yaofan-guide-skill/
     ├── data.example.json        # 3 条虚构示例岗位
     ├── package.json
     ├── public/
-    │   ├── index.html
+    │   ├── index.html           # 主看板页面
+    │   ├── setup.html           # 4 步网页引导问卷
     │   ├── styles.css
     │   ├── app.js
     │   └── icon.svg
     ├── menubar/
-    │   ├── JobHubMenubar.swift  # Mac 菜单栏心跳小灯
+    │   ├── JobHubMenubar.swift  # Mac 菜单栏心跳小饭盆
     │   └── build.sh             # 编译脚本
     ├── launchd/
     │   ├── com.yaofan.guide.plist
@@ -352,9 +280,9 @@ yaofan-guide-skill/
 Chrome 中已登录的招聘网页
         │  AppleScript 静默刷新 + 读取页面
         ▼
-   monitor.mjs  ──写入──▶  data.json  ◀──读写──  server.mjs  ◀──  浏览器看板 (127.0.0.1:8788)
+   monitor.mjs  ──写入──▶  data.json  ◀──读写──  server.mjs  ◀──  浏览器看板 (localhost:5720)
         │                                              ▲
-        └──▶ macOS 系统通知                    菜单栏心跳小灯（轮询 /api/state）
+        └──▶ macOS 系统通知                    菜单栏心跳小饭盆（轮询 /api/state）
                                                        ▲
                                             AI Agent（按 SKILL.md 改简历、筛岗、拟回复）
 ```
@@ -372,10 +300,8 @@ Chrome 中已登录的招聘网页
 
 当前版本有一个使用上的限制，先在这里说明，后续再改进：
 
-- **开机后需要保持前台活跃**：电脑开机后，需要保持前台处于活跃状态，这套操作平台才能正常运行。电脑休眠、锁屏或没有保持活跃时，巡检和提醒可能无法正常工作。
-- **三个平台的网页不能关**：BOSS直聘、猎聘、智联招聘的网页需要一直开着。关掉其中任何一个，对应平台就无法继续巡检和同步状态。
-
-这两点目前都还没有解决，会在后续版本里改进。
+- **开机后需要保持不休眠**：电脑插电熄屏可以继续运行，但合盖休眠、关机或退出登录时，后台巡检会暂停（下次开机联网后自动续上）。
+- **三个平台的后台窗口不能关**：BOSS直聘、猎聘、智联招聘的后台 Chrome 窗口需要保持运行（可以最小化在后台）。如果误关，小饭盆会亮黄灯提醒并支持一键恢复。
 
 ## 常见问题
 
@@ -396,16 +322,17 @@ Chrome 中已登录的招聘网页
 
 ## Roadmap
 
+- [x] 4 步网页引导问卷 + 一行命令 / 双击启动安装体系
 - [ ] 完善「按岗位 JD 自动改简历、生成多版本简历」的流程与模板
 - [ ] 扩展更多平台：脉脉、国聘、前程无忧、拉勾、LinkedIn
 - [ ] 垂直招聘渠道和公众号招聘信息，接入邮箱自荐这条线
 - [ ] Windows 上的巡检方案探索
 - [ ] 提供菜单栏小灯的预编译版本，免去自行编译
-- [ ] 更友好的首次配置向导
-- [ ] 改进运行条件：不再要求开机后保持前台活跃，也不再要求三个平台的网页一直开着
+- [ ] 改进运行条件：探索更低依赖的后台运行方式
 
 ## 更新日志
 
+- **2026-12-29 (v1.2.0)**：新增「全程最多复制粘贴 1 次」新手安装体系——4 步网页引导问卷（`/setup.html`）、一行命令安装脚本（`install.sh`）、macOS 零命令双击启动器（`双击启动-要饭指南.command`）、给 AI 助手的一句话安装口令；默认监听端口统一升级为 `5720`（支持 `http://localhost:5720` 与可选 `http://yaofan.720:5720`）。详见 [CHANGELOG.md](./CHANGELOG.md)。
 - **2026-12-29 (v1.1.0)**：打通猎聘内嵌 IM 真实会话抓取与防误匹配；红点判定改按最新发信方 `needsMyReply` 驱动；本地/云端巡检职责解耦；小饭盆新增缺窗黄点提醒与「一键恢复后台三平台窗口」；修复 BOSS 发送按钮 300ms 时序问题；补充三平台附件简历同步升级规范。详见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## License

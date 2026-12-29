@@ -25,4 +25,4 @@ if [ "${1:-}" = "--menubar" ]; then
   if [ ! -x "$PROJECT_DIR/menubar/YaofanMenubar" ]; then echo "请先运行 bash menubar/build.sh"; exit 1; fi
   install_one com.yaofan.guide-menubar
 fi
-echo "打开 http://127.0.0.1:8788 查看看板"
+echo "打开 http://localhost:5720 查看看板"

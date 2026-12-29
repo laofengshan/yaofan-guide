@@ -1,8 +1,8 @@
 import AppKit
 import Foundation
 
-// 端口可用环境变量 YAOFAN_PORT 覆盖，默认 8788（需与本地服务 PORT 一致）
-let baseURL = "http://127.0.0.1:\(ProcessInfo.processInfo.environment["YAOFAN_PORT"] ?? "8788")"
+// 端口可用环境变量 YAOFAN_PORT 覆盖，默认 5720（需与本地服务 PORT 一致）
+let baseURL = "http://127.0.0.1:\(ProcessInfo.processInfo.environment["YAOFAN_PORT"] ?? "5720")"
 
 func shFormatter(_ format: String) -> DateFormatter {
     let f = DateFormatter()
@@ -292,10 +292,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshMenuText()
     }
 
+    func preferredDashboardURL() -> String {
+        let port = ProcessInfo.processInfo.environment["YAOFAN_PORT"] ?? "5720"
+        if let hosts = try? String(contentsOfFile: "/etc/hosts", encoding: .utf8) {
+            for rawLine in hosts.components(separatedBy: .newlines) {
+                let line = rawLine.trimmingCharacters(in: .whitespaces)
+                if line.isEmpty || line.hasPrefix("#") { continue }
+                if line.components(separatedBy: .whitespaces).contains("yaofan.720") {
+                    return "http://yaofan.720:\(port)"
+                }
+            }
+        }
+        return "http://localhost:\(port)"
+    }
+
     @objc func openHub() {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        p.arguments = ["-a", "Google Chrome", baseURL]
+        p.arguments = ["-a", "Google Chrome", preferredDashboardURL()]
         try? p.run()
     }
 

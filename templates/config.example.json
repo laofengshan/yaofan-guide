@@ -1,4 +1,5 @@
 {
+  "setupCompleted": false,
   "profile": {
     "displayName": "",
     "locationBase": "",
@@ -11,6 +12,7 @@
       "shortLabel": "方向 A",
       "subtitle": "适合 A 类公司（例如：活动 / 项目执行类）",
       "filename": "简历_方向A版.pdf",
+      "localPath": "",
       "matchKeyword": "方向A",
       "emailIntro": "（在这里写一段与方向 A 对应的个人经历介绍，用于自荐信草稿。）"
     },
@@ -20,6 +22,7 @@
       "shortLabel": "方向 B",
       "subtitle": "适合 B 类公司（例如：运营 / 综合类）",
       "filename": "简历_方向B版.pdf",
+      "localPath": "",
       "matchKeyword": "方向B",
       "emailIntro": "（在这里写一段与方向 B 对应的个人经历介绍，用于自荐信草稿。）"
     }
@@ -33,12 +36,13 @@
     "end": "22:30",
     "intervalMinutes": 30
   },
-  "port": 8788,
+  "port": 5720,
   "preferences": {
     "targetRoles": [],
     "targetCity": "",
     "commuteNote": "",
     "expectedSalary": "",
+    "flagHighEnglish": true,
     "avoidRules": []
   }
 }

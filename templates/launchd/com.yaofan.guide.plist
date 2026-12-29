@@ -25,7 +25,7 @@
     <key>PATH</key>
     <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
     <key>PORT</key>
-    <string>8788</string>
+    <string>5720</string>
   </dict>
 </dict>
 </plist>

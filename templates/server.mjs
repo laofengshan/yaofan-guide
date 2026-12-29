@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import http from "node:http";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -114,7 +115,7 @@ function monitorMetaForResponse(data) {
   };
 }
 
-const PORT = Number(process.env.PORT || loadConfig().port || 8788);
+const PORT = Number(process.env.PORT || loadConfig().port || 5720);
 const HOST = "127.0.0.1";
 
 function nowIsoSh() {
@@ -670,6 +671,227 @@ end tell
         "Content-Disposition": `attachment; filename="job-hub-${nowIsoSh().slice(0, 10)}.csv"`
       });
       return res.end("\uFEFF" + rows.join("\n"));
+    }
+
+
+    // ---- Setup Wizard APIs ----
+    if (pathname === "/api/setup/status" && req.method === "GET") {
+      const cfg = loadConfig();
+      const home = os.homedir();
+      const agentsDir = path.join(home, "Library", "LaunchAgents");
+      const launchdServerInstalled = fs.existsSync(path.join(agentsDir, "com.yaofan.guide.plist"));
+      const launchdMenubarInstalled = fs.existsSync(path.join(agentsDir, "com.yaofan.guide-menubar.plist"));
+      const menubarBuilt = fs.existsSync(path.join(__dirname, "menubar", "YaofanMenubar"));
+
+      let swiftcAvailable = false;
+      try {
+        execFileSync("xcrun", ["-f", "swiftc"], { encoding: "utf8", timeout: 4000, stdio: ["ignore", "pipe", "ignore"] });
+        swiftcAvailable = true;
+      } catch {}
+
+      let chromeRunning = false;
+      let chromeJsEnabled = "unknown";
+      let chromeJsHint = "";
+      if (process.platform === "darwin") {
+        try {
+          const runningOut = execFileSync("osascript", ["-e", 'application "Google Chrome" is running'], { encoding: "utf8", timeout: 4000 }).trim();
+          chromeRunning = runningOut === "true";
+        } catch {
+          chromeRunning = false;
+        }
+        if (!chromeRunning) {
+          chromeJsEnabled = "no_chrome";
+          chromeJsHint = "未检测到 Google Chrome 正在运行，请先打开 Chrome。";
+        } else {
+          try {
+            const winCount = Number(execFileSync("osascript", ["-e", 'tell application "Google Chrome" to count of windows'], { encoding: "utf8", timeout: 4000 }).trim());
+            if (!winCount) {
+              chromeJsEnabled = "no_window";
+              chromeJsHint = "Chrome 已运行但当前没有打开的窗口，点击下方按钮可自动打开三平台登录窗口。";
+            } else {
+              const jsOut = execFileSync("osascript", ["-e", 'tell application "Google Chrome" to execute active tab of front window javascript "1+1"'], { encoding: "utf8", timeout: 5000 }).trim();
+              chromeJsEnabled = jsOut === "2" ? "enabled" : "unknown";
+            }
+          } catch (err) {
+            const msg = String(err.stderr || err.message || "");
+            if (/JavaScript through AppleScript is turned off|Apple Events|turned off/i.test(msg)) {
+              chromeJsEnabled = "disabled";
+              chromeJsHint = "尚未开启「允许 Apple 事件中的 JavaScript」。";
+            } else if (/Not authorized|1743|automation/i.test(msg)) {
+              chromeJsEnabled = "no_permission";
+              chromeJsHint = "尚未授予 macOS 自动化权限，请在系统弹窗或「系统设置 → 隐私与安全性 → 自动化」中允许控制 Google Chrome。";
+            } else {
+              chromeJsEnabled = "unknown";
+              chromeJsHint = msg.slice(0, 140);
+            }
+          }
+        }
+      }
+
+      return sendJson(res, 200, {
+        ok: true,
+        setupCompleted: Boolean(cfg.setupCompleted),
+        port: PORT,
+        config: cfg,
+        env: {
+          platform: process.platform,
+          nodeVersion: process.version,
+          chromeRunning,
+          chromeJsEnabled,
+          chromeJsHint,
+          launchdServerInstalled,
+          launchdMenubarInstalled,
+          menubarBuilt,
+          swiftcAvailable
+        }
+      });
+    }
+
+    if (pathname === "/api/setup/save" && req.method === "POST") {
+      const body = await parseBody(req);
+      const cfgPath = path.join(__dirname, "config.json");
+      let current = loadConfig();
+      if (fs.existsSync(cfgPath)) {
+        try { current = { ...current, ...JSON.parse(fs.readFileSync(cfgPath, "utf8")) }; } catch {}
+      }
+
+      const displayName = typeof body.displayName === "string" ? body.displayName.trim() : (current.profile?.displayName || "");
+      const targetCity = typeof body.targetCity === "string" ? body.targetCity.trim() : (current.preferences?.targetCity || "");
+      const commuteNote = typeof body.commuteNote === "string" ? body.commuteNote.trim() : (current.preferences?.commuteNote || "");
+      const expectedSalary = typeof body.expectedSalary === "string" ? body.expectedSalary.trim() : (current.preferences?.expectedSalary || "");
+      const flagHighEnglish = typeof body.flagHighEnglish === "boolean" ? body.flagHighEnglish : Boolean(current.preferences?.flagHighEnglish ?? true);
+
+      const locationBase = [targetCity, commuteNote].filter(Boolean).join(" · ") || current.profile?.locationBase || "";
+
+      const copiedResumes = [];
+      let nextResumes = current.resumeVersions || [];
+      if (Array.isArray(body.resumeVersions) && body.resumeVersions.length > 0) {
+        const resumesDir = path.join(__dirname, "resumes");
+        fs.mkdirSync(resumesDir, { recursive: true });
+        const cleaned = [];
+        for (let i = 0; i < Math.min(3, body.resumeVersions.length); i++) {
+          const item = body.resumeVersions[i] || {};
+          const label = String(item.label || "").trim();
+          const rawLocalPath = String(item.localPath || "").trim();
+          const subtitle = String(item.subtitle || "").trim();
+          if (!label && !rawLocalPath) continue;
+
+          const key = String(item.key || ("version-" + String.fromCharCode(97 + cleaned.length))).trim();
+          let filename = String(item.filename || "").trim();
+          if (rawLocalPath) {
+            const expanded = rawLocalPath.startsWith("~/")
+              ? path.join(os.homedir(), rawLocalPath.slice(2))
+              : rawLocalPath;
+            if (!filename) filename = path.basename(expanded);
+            try {
+              if (fs.existsSync(expanded) && fs.statSync(expanded).isFile()) {
+                const dest = path.join(resumesDir, filename);
+                if (path.resolve(expanded) !== path.resolve(dest)) {
+                  fs.copyFileSync(expanded, dest);
+                }
+                copiedResumes.push({ key, filename, source: rawLocalPath });
+              }
+            } catch {}
+          }
+          const finalLabel = label || ("简历版本 " + (cleaned.length + 1));
+          cleaned.push({
+            key,
+            label: finalLabel,
+            shortLabel: String(item.shortLabel || finalLabel).trim().slice(0, 10),
+            subtitle,
+            filename,
+            localPath: rawLocalPath,
+            matchKeyword: String(item.matchKeyword || finalLabel.replace(/版$/, "")).trim(),
+            emailIntro: String(item.emailIntro || "").trim()
+          });
+        }
+        if (cleaned.length > 0) nextResumes = cleaned;
+      }
+
+      const nextConfig = {
+        ...current,
+        setupCompleted: body.setupCompleted !== false,
+        port: Number(current.port || PORT || 5720),
+        profile: {
+          ...(current.profile || {}),
+          displayName,
+          locationBase,
+          subtitle: current.profile?.subtitle || "本地 AI 求职中枢"
+        },
+        resumeVersions: nextResumes,
+        defaultResumeVersion: nextResumes[0]?.key || current.defaultResumeVersion || "version-a",
+        preferences: {
+          ...(current.preferences || {}),
+          targetCity,
+          commuteNote,
+          expectedSalary,
+          flagHighEnglish
+        }
+      };
+
+      fs.writeFileSync(cfgPath, JSON.stringify(nextConfig, null, 2), "utf8");
+      return sendJson(res, 200, { ok: true, config: loadConfig(), copiedResumes });
+    }
+
+    if (pathname === "/api/setup/install-autostart" && req.method === "POST") {
+      const body = await parseBody(req);
+      const installServer = Boolean(body.installServer);
+      const installMenubar = Boolean(body.installMenubar);
+      if (!installServer && !installMenubar) {
+        return sendJson(res, 200, { ok: true, skipped: true, message: "未勾选常驻项，已跳过安装。" });
+      }
+      if (process.platform !== "darwin") {
+        return sendJson(res, 400, { ok: false, error: "开机自启与菜单栏小饭盆仅支持 macOS。" });
+      }
+
+      const notes = [];
+      const menubarBin = path.join(__dirname, "menubar", "YaofanMenubar");
+      if (installMenubar && !fs.existsSync(menubarBin)) {
+        try {
+          execFileSync("bash", [path.join(__dirname, "menubar", "build.sh")], {
+            cwd: __dirname,
+            encoding: "utf8",
+            timeout: 60000
+          });
+          notes.push("已编译小饭盆菜单栏图标");
+        } catch (err) {
+          return sendJson(res, 500, {
+            ok: false,
+            error: "编译小饭盆失败：请先在终端执行 xcode-select --install 安装命令行工具后重试。",
+            detail: String(err.stderr || err.message || "").slice(0, 300)
+          });
+        }
+      }
+
+      const installScript = path.join(__dirname, "scripts", "install-launchd.sh");
+      if (installServer) {
+        const flag = installMenubar ? " --menubar" : "";
+        const handoverCmd = 'sleep 0.6; kill ' + process.pid + ' 2>/dev/null || true; sleep 0.4; bash "' + installScript + '"' + flag;
+        const child = spawn("bash", ["-c", handoverCmd], {
+          cwd: __dirname,
+          detached: true,
+          stdio: "ignore"
+        });
+        child.unref();
+        notes.push("已触发安装开机自启后台服务" + (installMenubar ? "与菜单栏小饭盆" : ""));
+        return sendJson(res, 200, { ok: true, handover: true, message: notes.join("，") + "。" });
+      }
+
+      try {
+        const agentsDir = path.join(os.homedir(), "Library", "LaunchAgents");
+        fs.mkdirSync(agentsDir, { recursive: true });
+        const src = path.join(__dirname, "launchd", "com.yaofan.guide-menubar.plist");
+        const dest = path.join(agentsDir, "com.yaofan.guide-menubar.plist");
+        const content = fs.readFileSync(src, "utf8").replace(/__PROJECT_DIR__/g, __dirname);
+        fs.writeFileSync(dest, content, "utf8");
+        const uid = process.getuid();
+        try { execFileSync("launchctl", ["bootout", "gui/" + uid + "/com.yaofan.guide-menubar"], { stdio: "ignore" }); } catch {}
+        execFileSync("launchctl", ["bootstrap", "gui/" + uid, dest], { encoding: "utf8", timeout: 10000 });
+        notes.push("已安装并启动菜单栏小饭盆");
+        return sendJson(res, 200, { ok: true, message: notes.join("，") + "。" });
+      } catch (err) {
+        return sendJson(res, 500, { ok: false, error: "安装菜单栏小饭盆失败：" + (err.message || "") });
+      }
     }
 
     // Static files

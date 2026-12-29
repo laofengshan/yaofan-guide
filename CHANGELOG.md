@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.2.0 (2026-12-29)
+
+### 新手安装与引导体验升级（全程最多复制粘贴 1 次）
+- **新增 4 步网页引导问卷（`templates/public/setup.html`）与后端接口**：
+  - `GET /api/setup/status`：自动检测本机 Node.js 版本、Google Chrome 运行状态、Chrome「允许 Apple 事件中的 JavaScript」开关状态及 LaunchAgent/小饭盆安装状态；
+  - `POST /api/setup/save`：保存称呼、常驻城市/通勤片区、英语高要求标红开关、期望薪资与 1–3 套多版本简历（填写本地 PDF 路径时自动复制到 `resumes/` 目录）至 `config.json` 并标记 `setupCompleted: true`；
+  - `POST /api/setup/install-autostart`：按勾选一键编译并安装开机自启 LaunchAgent 与 Mac 右上角小饭盆菜单栏心跳图标。
+  - 主看板首次访问且尚未完成初始化时，顶部展示温和可关闭的引导横幅（不拦截已有用户）。
+- **新增 `install.sh` 一行命令安装脚本**：只需复制粘贴 1 行 `curl ... | bash`，自动检查环境、同步模板到 `~/Tools/yaofan-guide`、启动本地服务并在浏览器弹出 4 步引导问卷。
+- **新增 `双击启动-要饭指南.command`**：下载 ZIP 解压后直接双击运行，零命令行操作自动拉起本地服务并打开引导问卷或主看板。
+- **重写 `README.md` 快速开始**：置顶「给 AI 助手的一句话安装口令」与「1 行命令 / 双击启动」两种极简入口，砍掉冗长的多步复制粘贴流程。
+- **默认监听端口升级为 `5720`**：同步更新 `server.mjs`、`config.mjs`、`config.example.json`、`JobHubMenubar.swift` 与 `launchd/*.plist`；菜单栏打开看板时若 `/etc/hosts` 已配置 `yaofan.720` 将优先打开 `http://yaofan.720:5720`，否则打开 `http://localhost:5720`。
+
+
 ## v1.1.0 (2026-12-29)
 
 ### 逻辑与稳定性修复

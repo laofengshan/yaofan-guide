@@ -93,6 +93,21 @@ function applyBranding() {
     sub.textContent = bits.join(" · ");
   }
   document.title = profile.displayName ? `要饭指南 · ${profile.displayName}` : "要饭指南 · 本地 AI 求职中枢";
+  const setupBanner = document.getElementById("setupBanner");
+  if (setupBanner) {
+    const dismissed = sessionStorage.getItem("yaofan-setup-banner-dismissed") === "1";
+    const completed = Boolean(state?.config?.setupCompleted);
+    const hasExistingJobs = Array.isArray(state?.jobs) && state.jobs.length > 0;
+    setupBanner.hidden = completed || dismissed || hasExistingJobs;
+    const dismissBtn = document.getElementById("btnDismissSetupBanner");
+    if (dismissBtn && !dismissBtn.dataset.bound) {
+      dismissBtn.dataset.bound = "1";
+      dismissBtn.addEventListener("click", () => {
+        sessionStorage.setItem("yaofan-setup-banner-dismissed", "1");
+        setupBanner.hidden = true;
+      });
+    }
+  }
   // 可选自定义头像：把图片放到 public/avatar.png（或 .jpg）即可替换默认图标；没有就用默认 SVG。
   const mark = document.getElementById("brandMark");
   if (mark && !mark.dataset.customTried) {

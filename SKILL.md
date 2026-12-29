@@ -38,7 +38,7 @@ description: 要饭指南——本地 AI 求职中枢。引导用户从零配置
    - 保留对应的消息标签页：BOSS 聊天页 `zhipin.com/web/geek/chat`、猎聘 `liepin.com`、智联消息页 `i.zhaopin.com/im`。
    - 打开一次开关：Chrome 菜单「显示 → 开发者 → 允许 Apple 事件中的 JavaScript」。
 8. **系统权限**：首次巡检时 macOS 会询问是否允许控制「Google Chrome」和「System Events」，请用户点允许。通知请在「系统设置 → 通知」里允许（可能显示为「脚本编辑器」）。
-9. **启动看板**：`node server.mjs`，打开 http://127.0.0.1:8788 。
+9. **启动看板**：`node server.mjs`，打开 http://localhost:5720 。
 10. **后台常驻（推荐）**：`bash scripts/install-launchd.sh`，这样关掉网页后仍会按时巡检。
 11. **菜单栏小灯（可选）**：`xcode-select --install` 后运行 `bash menubar/build.sh`，再运行 `bash scripts/install-launchd.sh --menubar`。
 12. **邮箱自荐（可选）**：如果用户想用邮箱自荐，并且你具备邮箱连接能力，可以帮用户起草自荐信并跟踪状态；发送前必须得到确认。不用邮箱不影响平台巡检。

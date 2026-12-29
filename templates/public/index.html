@@ -63,6 +63,17 @@
   </header>
 
   <main class="container">
+    <!-- 首次使用温和引导横幅（未完成问卷时显示，不拦截已有用户） -->
+    <div class="setup-banner" id="setupBanner" hidden>
+      <div class="setup-banner-text">
+        <strong>还没完成 4 步初始化？</strong>
+        <span>填一下称呼、通勤城市与简历路径，一键检测 Chrome 并开启后台常驻。</span>
+      </div>
+      <div class="setup-banner-actions">
+        <a href="/setup.html" class="btn btn-primary">去完成 4 步问卷 →</a>
+        <button class="btn btn-ghost" id="btnDismissSetupBanner" type="button">稍后再说</button>
+      </div>
+    </div>
     <!-- 1. 今日行动优先面板 -->
     <section class="section" aria-labelledby="secToday">
       <div class="section-head">

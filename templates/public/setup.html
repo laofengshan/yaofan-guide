@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>新手引导问卷 · 要饭指南</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .wizard-shell {
+      max-width: 740px;
+      margin: 0 auto;
+      padding: 36px 20px 80px;
+    }
+    .wizard-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .wizard-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .wizard-brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .wizard-brand-title {
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .wizard-brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .wizard-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+    .step-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      font-size: 13px;
+      transition: transform 160ms var(--ease-out), border-color 180ms ease, background-color 180ms ease, color 180ms ease;
+    }
+    .step-pill:active { transform: scale(0.98); }
+    .step-pill.is-active {
+      border-color: var(--accent);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+      font-weight: 600;
+    }
+    .step-pill.is-done {
+      border-color: var(--green);
+      color: var(--text);
+    }
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+    .step-pill.is-active .step-num {
+      background: var(--accent);
+      color: var(--accent-fg);
+    }
+    .step-pill.is-done .step-num {
+      background: var(--green-bg);
+      color: var(--green);
+    }
+    .wizard-card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      padding: 28px 28px 24px;
+      transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+    }
+    .wizard-step {
+      display: none;
+    }
+    .wizard-step.is-visible {
+      display: block;
+      animation: stepIn 200ms var(--ease-out);
+    }
+    @keyframes stepIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .step-title {
+      margin: 0 0 6px;
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.025em;
+      color: var(--text);
+    }
+    .step-desc {
+      margin: 0 0 22px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      max-width: 62ch;
+    }
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+    .field label {
+      font-size: 13px;
+      font-weight: 550;
+      color: var(--text);
+    }
+    .field-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+    .input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px var(--blue-bg);
+    }
+    .toggle-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .toggle-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+    .toggle-sub {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background: var(--border-strong);
+      border-radius: 999px;
+      transition: background-color 180ms var(--ease-out);
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      top: 3px;
+      background: var(--surface);
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      transition: transform 180ms var(--ease-out);
+    }
+    .switch input:checked + .slider { background: var(--green); }
+    .switch input:checked + .slider::before { transform: translateX(18px); }
+
+    .resume-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .resume-row {
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+    }
+    .resume-row-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .resume-badge {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .btn-link-danger {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .btn-link-danger:hover { color: var(--red); background: var(--red-bg); }
+
+    .env-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .env-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+    }
+    .env-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .env-detail {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .status-ok { background: var(--green-bg); color: var(--green); }
+    .status-warn { background: var(--amber-bg); color: var(--amber); }
+    .status-bad { background: var(--red-bg); color: var(--red); }
+
+    .guide-callout {
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--blue-bg);
+      color: var(--text);
+      font-size: 13px;
+      margin-bottom: 16px;
+      line-height: 1.55;
+    }
+    .guide-callout strong { color: var(--blue); }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .check-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      margin-bottom: 12px;
+      cursor: pointer;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .check-card:hover { background: var(--surface-hover); }
+    .check-card input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .wizard-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+    }
+    .footer-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn {
+      transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .status-banner {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      display: none;
+    }
+    .status-banner.is-show { display: block; }
+    .status-banner.is-ok { background: var(--green-bg); color: var(--green); }
+    .status-banner.is-err { background: var(--red-bg); color: var(--red); }
+    .status-banner.is-info { background: var(--blue-bg); color: var(--blue); }
+
+    @media (max-width: 640px) {
+      .stepper { grid-template-columns: repeat(2, 1fr); }
+      .field-grid { grid-template-columns: 1fr; }
+      .wizard-card { padding: 20px 18px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .wizard-step.is-visible { animation: none; }
+      .btn, .step-pill, .slider, .slider::before { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wizard-shell">
+    <header class="wizard-header">
+      <a href="/" class="wizard-brand">
+        <img src="/icon.svg" alt="要饭指南" />
+        <div>
+          <div class="wizard-brand-title">要饭指南 · 4 步初始化向导</div>
+          <div class="wizard-brand-sub">全程点选完成，所有数据仅保存在你的本机</div>
+        </div>
+      </a>
+      <div class="wizard-header-actions">
+        <a href="/" class="btn btn-ghost">跳过，先看看板</a>
+        <button class="btn btn-icon-only" id="btnTheme" type="button" title="切换浅色/深色主题" aria-label="切换主题">◐</button>
+      </div>
+    </header>
+
+    <nav class="stepper" aria-label="配置步骤">
+      <button class="step-pill is-active" type="button" data-step="1">
+        <span class="step-num">1</span>
+        <span>基本偏好</span>
+      </button>
+      <button class="step-pill" type="button" data-step="2">
+        <span class="step-num">2</span>
+        <span>多版本简历</span>
+      </button>
+      <button class="step-pill" type="button" data-step="3">
+        <span class="step-num">3</span>
+        <span>浏览器与平台</span>
+      </button>
+      <button class="step-pill" type="button" data-step="4">
+        <span class="step-num">4</span>
+        <span>常驻与小饭盆</span>
+      </button>
+    </nav>
+
+    <main class="wizard-card">
+      <!-- Step 1 -->
+      <section class="wizard-step is-visible" data-step-panel="1">
+        <h1 class="step-title">先认识一下你的求职偏好</h1>
+        <p class="step-desc">这些信息只存在本机 <code>config.json</code> 里，用于看板标题、岗位筛选提示与自荐信落款，随时可改。</p>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="fDisplayName">你的称呼（可选）</label>
+            <input class="input" id="fDisplayName" type="text" placeholder="例如：小王 / Alex" />
+            <span class="field-hint">用于自荐信落款和网页标题，可留空</span>
+          </div>
+          <div class="field">
+            <label for="fExpectedSalary">期望薪资区间（可选）</label>
+            <input class="input" id="fExpectedSalary" type="text" placeholder="例如：15–22K" />
+            <span class="field-hint">帮助 AI 筛岗位时帮你把关底线</span>
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="fTargetCity">常驻城市</label>
+            <input class="input" id="fTargetCity" type="text" placeholder="例如：北京 / 上海 / 深圳" />
+          </div>
+          <div class="field">
+            <label for="fCommuteNote">通勤片区（可选）</label>
+            <input class="input" id="fCommuteNote" type="text" placeholder="例如：海淀 / 朝阳 / 地铁 1 小时内" />
+          </div>
+        </div>
+
+        <div class="toggle-card">
+          <div>
+            <div class="toggle-title">自动标红「英语要求高」的岗位</div>
+            <div class="toggle-sub">开启后，AI 帮你筛岗位时会单独标出要求英语口语/全英文办公的职位</div>
+          </div>
+          <label class="switch" aria-label="自动标红英语高要求岗位">
+            <input type="checkbox" id="fFlagHighEnglish" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Step 2 -->
+      <section class="wizard-step" data-step-panel="2">
+        <h1 class="step-title">挂载 1–3 套多版本简历</h1>
+        <p class="step-desc">按公司类型投不同版本（如「活动执行版」「品牌市场版」）。填入本机 PDF 路径后会自动复制到工作目录的 <code>resumes/</code> 文件夹，也可以先跳过稍后再填。</p>
+
+        <div class="resume-list" id="resumeList"></div>
+
+        <div class="action-row">
+          <button class="btn btn-ghost" id="btnAddResume" type="button">+ 添加一套简历（最多 3 套）</button>
+          <button class="btn btn-subtle" id="btnSkipResumes" type="button">稍后再填，直接下一步 →</button>
+        </div>
+      </section>
+
+      <!-- Step 3 -->
+      <section class="wizard-step" data-step-panel="3">
+        <h1 class="step-title">检查 Chrome 与三平台登录窗口</h1>
+        <p class="step-desc">本地巡检直接读取你自己在 Chrome 里登录的 BOSS直聘 / 猎聘 / 智联招聘消息页，不碰账号密码，也不上传云端。</p>
+
+        <div class="env-list" id="envList">
+          <div class="env-item">
+            <div>
+              <div class="env-name">正在检测本机环境…</div>
+              <div class="env-detail">检查 Node.js、Google Chrome 与 AppleScript JS 开关</div>
+            </div>
+            <span class="status-pill status-warn">检测中</span>
+          </div>
+        </div>
+
+        <div class="guide-callout" id="chromeJsGuide" hidden>
+          <strong>只需开一次开关：</strong>在 Chrome 顶部菜单栏依次点击 <b>显示 → 开发者 → 允许 Apple 事件中的 JavaScript</b>（英文版：View → Developer → Allow JavaScript from Apple Events），开启后点下方「重新检测」。
+        </div>
+
+        <div class="action-row">
+          <button class="btn btn-primary" id="btnOpenPlatforms" type="button">一键在后台打开 BOSS / 猎聘 / 智联登录窗口</button>
+          <button class="btn btn-ghost" id="btnRecheckEnv" type="button">↻ 重新检测</button>
+        </div>
+
+        <div class="status-banner" id="step3Banner"></div>
+      </section>
+
+      <!-- Step 4 -->
+      <section class="wizard-step" data-step-panel="4">
+        <h1 class="step-title">开启后台常驻与 Mac 右上角小饭盆</h1>
+        <p class="step-desc">最后一步：勾选需要的后台能力，点击完成即可直接进入「要饭指南」主看板。</p>
+
+        <label class="check-card" for="chkAutostartServer">
+          <input type="checkbox" id="chkAutostartServer" checked />
+          <div>
+            <div class="toggle-title">开机自启后台巡检（推荐）</div>
+            <div class="toggle-sub">注册 macOS LaunchAgent，关掉看板网页也会在白天每半小时静默刷新三平台并推送系统通知。</div>
+          </div>
+        </label>
+
+        <label class="check-card" for="chkAutostartMenubar">
+          <input type="checkbox" id="chkAutostartMenubar" checked />
+          <div>
+            <div class="toggle-title">安装 Mac 右上角「小饭盆」心跳图标</div>
+            <div class="toggle-sub" id="menubarSub">绿灯正常、红灯有 HR 新回复、黄灯提醒平台掉线或窗口关闭，点击可直达看板或一键恢复后台窗口。</div>
+          </div>
+        </label>
+
+        <div class="status-banner" id="step4Banner"></div>
+      </section>
+
+      <footer class="wizard-footer">
+        <button class="btn btn-ghost" id="btnPrev" type="button" hidden>← 上一步</button>
+        <div class="footer-right">
+          <button class="btn btn-primary" id="btnNext" type="button">下一步 →</button>
+          <button class="btn btn-primary" id="btnFinish" type="button" hidden>完成并进入要饭指南</button>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+    let currentStep = 1;
+    let statusData = null;
+    let resumes = [
+      { key: "version-a", label: "方向 A 版", subtitle: "例如：活动 / 项目执行类公司", localPath: "", filename: "" },
+      { key: "version-b", label: "方向 B 版", subtitle: "例如：品牌 / 运营综合类公司", localPath: "", filename: "" }
+    ];
+
+    // Theme sync
+    function initTheme() {
+      const saved = localStorage.getItem("job-hub-theme") || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", saved);
+      $("#btnTheme").addEventListener("click", () => {
+        const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", cur);
+        localStorage.setItem("job-hub-theme", cur);
+      });
+    }
+
+    function setStep(step) {
+      currentStep = Math.max(1, Math.min(4, step));
+      $$(".wizard-step").forEach(el => {
+        el.classList.toggle("is-visible", Number(el.dataset.stepPanel) === currentStep);
+      });
+      $$(".step-pill").forEach(el => {
+        const n = Number(el.dataset.step);
+        el.classList.toggle("is-active", n === currentStep);
+        el.classList.toggle("is-done", n < currentStep);
+      });
+      $("#btnPrev").hidden = currentStep === 1;
+      $("#btnNext").hidden = currentStep === 4;
+      $("#btnFinish").hidden = currentStep !== 4;
+      if (currentStep === 3) refreshEnv();
+    }
+
+    function renderResumes() {
+      const list = $("#resumeList");
+      list.innerHTML = resumes.map((r, idx) => `
+        <div class="resume-row" data-idx="${idx}">
+          <div class="resume-row-head">
+            <span class="resume-badge">简历版本 ${idx + 1}</span>
+            ${resumes.length > 1 ? `<button class="btn-link-danger" type="button" data-del="${idx}">移除</button>` : ""}
+          </div>
+          <div class="field-grid">
+            <div class="field" style="margin-bottom:10px">
+              <label>版本名称</label>
+              <input class="input" type="text" data-field="label" value="${esc(r.label)}" placeholder="例如：活动执行版" />
+            </div>
+            <div class="field" style="margin-bottom:10px">
+              <label>适合方向（可选）</label>
+              <input class="input" type="text" data-field="subtitle" value="${esc(r.subtitle)}" placeholder="例如：适合赛事/线下活动公司" />
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label>本地 PDF 路径（可选，可把文件拖进终端复制路径）</label>
+            <input class="input" type="text" data-field="localPath" value="${esc(r.localPath || r.filename || "")}" placeholder="例如：~/Desktop/简历_方向A版.pdf" />
+          </div>
+        </div>
+      `).join("");
+
+      list.querySelectorAll("input[data-field]").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const idx = Number(inp.closest(".resume-row").dataset.idx);
+          resumes[idx][inp.dataset.field] = inp.value;
+        });
+      });
+      list.querySelectorAll("button[data-del]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          resumes.splice(Number(btn.dataset.del), 1);
+          renderResumes();
+        });
+      });
+      $("#btnAddResume").disabled = resumes.length >= 3;
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function showBanner(id, type, msg) {
+      const el = $(id);
+      el.className = "status-banner is-show " + (type === "ok" ? "is-ok" : type === "err" ? "is-err" : "is-info");
+      el.textContent = msg;
+    }
+
+    async function refreshEnv() {
+      try {
+        const res = await fetch("/api/setup/status");
+        statusData = await res.json();
+        const env = statusData.env || {};
+        const jsStatusMap = {
+          enabled: { cls: "status-ok", text: "已开启" },
+          disabled: { cls: "status-bad", text: "未开启" },
+          no_chrome: { cls: "status-warn", text: "Chrome 未运行" },
+          no_window: { cls: "status-warn", text: "无打开窗口" },
+          no_permission: { cls: "status-warn", text: "待授权自动化" },
+          unknown: { cls: "status-warn", text: "待确认" }
+        };
+        const jsBadge = jsStatusMap[env.chromeJsEnabled] || jsStatusMap.unknown;
+        $("#chromeJsGuide").hidden = env.chromeJsEnabled === "enabled";
+
+        $("#envList").innerHTML = `
+          <div class="env-item">
+            <div>
+              <div class="env-name">Node.js 运行环境</div>
+              <div class="env-detail">当前版本 ${esc(env.nodeVersion || "未知")} · 本地服务端口 ${esc(statusData.port || 5720)}</div>
+            </div>
+            <span class="status-pill status-ok">正常</span>
+          </div>
+          <div class="env-item">
+            <div>
+              <div class="env-name">Google Chrome 状态</div>
+              <div class="env-detail">${env.chromeRunning ? "Chrome 已运行，可直接打开三平台后台窗口" : "请先打开 Google Chrome"}</div>
+            </div>
+            <span class="status-pill ${env.chromeRunning ? "status-ok" : "status-warn"}">${env.chromeRunning ? "运行中" : "未运行"}</span>
+          </div>
+          <div class="env-item">
+            <div>
+              <div class="env-name">Chrome「允许 Apple 事件中的 JavaScript」</div>
+              <div class="env-detail">${esc(env.chromeJsEnabled === "enabled" ? "已打通，本地巡检与看板内回复/发简历均可正常使用" : (env.chromeJsHint || "需开启一次后才能读取三平台消息"))}</div>
+            </div>
+            <span class="status-pill ${jsBadge.cls}">${jsBadge.text}</span>
+          </div>
+        `;
+
+        if (!env.swiftcAvailable && !env.menubarBuilt) {
+          $("#menubarSub").textContent = "未检测到 Xcode Command Line Tools（swiftc），勾选后如编译失败可按提示先运行 xcode-select --install。";
+        } else if (env.launchdMenubarInstalled) {
+          $("#menubarSub").textContent = "检测到本机已安装小饭盆，完成后将自动保持运行。";
+        }
+      } catch (err) {
+        $("#envList").innerHTML = `<div class="env-item"><div><div class="env-name">环境检测失败</div><div class="env-detail">${esc(err.message)}</div></div><span class="status-pill status-bad">异常</span></div>`;
+      }
+    }
+
+    async function loadInitial() {
+      try {
+        const res = await fetch("/api/setup/status");
+        statusData = await res.json();
+        const cfg = statusData.config || {};
+        $("#fDisplayName").value = cfg.profile?.displayName || "";
+        $("#fTargetCity").value = cfg.preferences?.targetCity || "";
+        $("#fCommuteNote").value = cfg.preferences?.commuteNote || "";
+        $("#fExpectedSalary").value = cfg.preferences?.expectedSalary || "";
+        $("#fFlagHighEnglish").checked = cfg.preferences?.flagHighEnglish !== false;
+        if (Array.isArray(cfg.resumeVersions) && cfg.resumeVersions.length) {
+          resumes = cfg.resumeVersions.slice(0, 3).map(v => ({
+            key: v.key,
+            label: v.label || "",
+            subtitle: v.subtitle || "",
+            localPath: v.localPath || "",
+            filename: v.filename || ""
+          }));
+        }
+        renderResumes();
+        refreshEnv();
+      } catch {
+        renderResumes();
+      }
+    }
+
+    async function finishWizard() {
+      const btn = $("#btnFinish");
+      btn.disabled = true;
+      btn.textContent = "正在保存配置…";
+      showBanner("#step4Banner", "info", "正在保存你的个人配置到本机 config.json…");
+
+      try {
+        const saveRes = await fetch("/api/setup/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            displayName: $("#fDisplayName").value.trim(),
+            targetCity: $("#fTargetCity").value.trim(),
+            commuteNote: $("#fCommuteNote").value.trim(),
+            expectedSalary: $("#fExpectedSalary").value.trim(),
+            flagHighEnglish: $("#fFlagHighEnglish").checked,
+            resumeVersions: resumes,
+            setupCompleted: true
+          })
+        });
+        const saveJson = await saveRes.json();
+        if (!saveRes.ok || !saveJson.ok) throw new Error(saveJson.error || "保存配置失败");
+
+        const installServer = $("#chkAutostartServer").checked;
+        const installMenubar = $("#chkAutostartMenubar").checked;
+        if (installServer || installMenubar) {
+          btn.textContent = "正在安装常驻服务与小饭盆…";
+          showBanner("#step4Banner", "info", "配置已保存，正在安装开机自启与菜单栏小饭盆（首次编译可能需要 5–10 秒）…");
+          const autoRes = await fetch("/api/setup/install-autostart", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ installServer, installMenubar })
+          });
+          const autoJson = await autoRes.json();
+          if (!autoRes.ok || !autoJson.ok) {
+            showBanner("#step4Banner", "err", (autoJson.error || "常驻安装失败") + "（配置已保存，你仍可直接进入看板）");
+            btn.disabled = false;
+            btn.textContent = "忽略并进入要饭指南";
+            btn.onclick = () => { window.location.href = "/"; };
+            return;
+          }
+          showBanner("#step4Banner", "ok", (autoJson.message || "安装完成") + " 即将进入要饭指南…");
+          // 如果发生了 LaunchAgent 平滑交接，稍等 1.8 秒让新服务稳妥接管端口
+          setTimeout(() => { window.location.href = "/"; }, autoJson.handover ? 1800 : 800);
+          return;
+        }
+
+        showBanner("#step4Banner", "ok", "配置已保存！正在进入要饭指南…");
+        setTimeout(() => { window.location.href = "/"; }, 600);
+      } catch (err) {
+        showBanner("#step4Banner", "err", "保存出错：" + err.message);
+        btn.disabled = false;
+        btn.textContent = "完成并进入要饭指南";
+      }
+    }
+
+    initTheme();
+    loadInitial();
+
+    $$(".step-pill").forEach(btn => {
+      btn.addEventListener("click", () => setStep(Number(btn.dataset.step)));
+    });
+    $("#btnPrev").addEventListener("click", () => setStep(currentStep - 1));
+    $("#btnNext").addEventListener("click", () => setStep(currentStep + 1));
+    $("#btnSkipResumes").addEventListener("click", () => setStep(3));
+    $("#btnAddResume").addEventListener("click", () => {
+      if (resumes.length >= 3) return;
+      resumes.push({ key: "version-" + String.fromCharCode(97 + resumes.length), label: "", subtitle: "", localPath: "", filename: "" });
+      renderResumes();
+    });
+    $("#btnRecheckEnv").addEventListener("click", async () => {
+      showBanner("#step3Banner", "info", "正在重新检测 Chrome 环境…");
+      await refreshEnv();
+      const ok = statusData?.env?.chromeJsEnabled === "enabled";
+      showBanner("#step3Banner", ok ? "ok" : "info", ok ? "检测通过！Chrome AppleScript JS 开关已开启。" : "检测已刷新，请按上方指引开启开关后再点重新检测。");
+    });
+    $("#btnOpenPlatforms").addEventListener("click", async () => {
+      const btn = $("#btnOpenPlatforms");
+      btn.disabled = true;
+      showBanner("#step3Banner", "info", "正在后台打开 BOSS直聘 / 猎聘 / 智联招聘 窗口…");
+      try {
+        const res = await fetch("/api/monitor/restore-tabs", { method: "POST" });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || "打开失败");
+        showBanner("#step3Banner", "ok", (json.message || "已打开三平台窗口") + "。首次使用请在 Chrome 窗口中扫码登录一次，之后放后台即可。");
+        await refreshEnv();
+      } catch (err) {
+        showBanner("#step3Banner", "err", "打开失败：" + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    $("#btnFinish").addEventListener("click", finishWizard);
+  </script>
+</body>
+</html>
