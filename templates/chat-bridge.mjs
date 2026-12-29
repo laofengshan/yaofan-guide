@@ -262,8 +262,9 @@ function readMessagesJs(platform) {
 
   if (platform === "zhilian") {
     return `(() => {
-      const container = document.querySelector('.im-chat-record, .im-message-list, [class*=im-chat__body], [class*=message-list], [class*=chat-record]') || document;
-      let els = Array.from(container.querySelectorAll('[class*=message-item], [class*=msg-item], [class*=chat-record__item], li'));
+      const container = document.querySelector('.im-chat-record, .im-message-list, [class*=im-chat__body], [class*=message-list], [class*=chat-record], .im-chat-main, [class*=chat-content]');
+      let allEls = container ? Array.from(container.querySelectorAll('[class*=message-item], [class*=msg-item], [class*=chat-record__item], [class*=im-msg]')) : [];
+      let els = allEls.filter(el => !allEls.some(other => other !== el && other.contains(el)));
       if (!els.length) {
         els = Array.from(document.querySelectorAll('[class*=im-msg]')).filter(el => (el.innerText || '').trim().length > 0 && el.children.length <= 6);
       }
@@ -287,24 +288,42 @@ function readMessagesJs(platform) {
   // Liepin
   return `(() => {
     const els = Array.from(document.querySelectorAll('[class*=msg-item], [class*=message-item], [class*=chat-msg]'));
-    const raw = els.slice(-12).map(el => {
+    const seen = new Set();
+    const raw = els.slice(-20).map(el => {
       const cls = String(el.className || '').toLowerCase();
-      const text = (el.innerText || '').replace(/\s+/g, ' ').trim();
+      if (/status|badge|read-tag/.test(cls)) return null;
       const time = (el.querySelector('[class*=time]')?.innerText || '').trim();
+      let text = (el.innerText || '').replace(/\s+/g, ' ').trim();
+      if (time && text.startsWith(time)) text = text.slice(time.length).trim();
+      text = text.replace(/\s*(未读|已读|送达|发送中)\s*$/g, '').replace(/^(未读|已读|送达|发送中)\s+/g, '').trim();
+      if (!text || /^(未读|已读|送达|发送中|我|对方)$/.test(text)) return null;
+      if (/我们为您生成了合适的打招呼语|不支持此消息查看，请登录/.test(text)) return null;
       let role = 'hr';
-      if (/self|mine|right|me/.test(cls)) role = 'me';
+      const pCls = (cls + " " + String(el.parentElement?.className || "") + " " + String(el.closest("[class*=msg],[class*=message]")?.className || "")).toLowerCase();
+      if (/self|mine|right|myself|owner|send|reverse/.test(pCls) || getComputedStyle(el).flexDirection === "row-reverse") role = 'me';
       else if (/sys|tip|notice/.test(cls)) role = 'system';
-      return { role, time, text: text.slice(0, 300), isResumeRequest: role === 'hr' && /简历/.test(text), hasAgreeBtn: false, isResumeSent: role === 'me' && /简历|\.pdf/i.test(text) };
-    }).filter(m => m.text);
-    return JSON.stringify({ ok: true, messages: raw.slice(-10), resumeRequested: raw.some(m => m.isResumeRequest), resumeSentInChat: raw.some(m => m.isResumeSent) });
+      const key = role + "|" + text;
+      if (seen.has(key)) return null;
+      seen.add(key);
+      return {
+        role, time,
+        text: text.slice(0, 400),
+        isResumeRequest: role === 'hr' && /我想要一份.*简历|发份.*简历|发一份.*简历|方便发.*简历/.test(text),
+        hasAgreeBtn: false,
+        isResumeSent: role === 'me' && (/附件简历|\.pdf/i.test(text) || /已发送.*简历/.test(text))
+      };
+    }).filter(Boolean);
+    const resumeSentInChat = raw.some(m => m.isResumeSent);
+    return JSON.stringify({ ok: true, messages: raw.slice(-10), resumeRequested: !resumeSentInChat && raw.some(m => m.isResumeRequest), resumeSentInChat });
   })()`;
 }
 
+const BUTTON_ONLY_RE = /^(拒绝|同意|已同意|已拒绝|拒绝\s*同意|同意\s*拒绝|撤回|查看|发简历|退出|发送|未读|已读|送达)$/;
 function extractLatestHrReply(messages) {
   let fallback = "";
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
-    if (m.role === "hr" && !isSystemHint(m.text)) {
+    if (m.role === "hr" && !isSystemHint(m.text) && !BUTTON_ONLY_RE.test((m.text || "").trim())) {
       if (!m.isResumeRequest) return m.text;
       if (!fallback) fallback = m.text;
     }
@@ -328,7 +347,7 @@ export async function fetchJobChat(job) {
   const parsed = parseChromeJson(msgRaw, pName);
   if (!parsed.ok) return { ok: false, error: parsed.error || "读取聊天记录失败", messages: [] };
 
-  const messages = Array.isArray(parsed.messages) ? parsed.messages : [];
+  const messages = (Array.isArray(parsed.messages) ? parsed.messages : []).filter(m => m && m.text && !BUTTON_ONLY_RE.test(String(m.text).trim()));
   const latestHrReply = extractLatestHrReply(messages);
   return {
     ok: true,

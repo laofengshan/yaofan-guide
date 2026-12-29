@@ -560,7 +560,7 @@ function isSystemHint(text) {
 }
 
 function hasResumeBeenSent(job) {
-  return !!(job && (job.resumeSent || job.stage === "resume_sent" || job.stage === "sent_resume" || job.stage === "interview" || job.stage === "offer"));
+  return !!(job && (job.resumeSent || (job.platform === "liepin" && !job.isInboundGreeting && !job.isHistorical) || job.stage === "resume_sent" || job.stage === "sent_resume" || job.stage === "interview" || job.stage === "offer"));
 }
 
 function resumeStatusPill(job) {
@@ -685,7 +685,7 @@ async function loadDrawerChat(jobId, { silent = false } = {}) {
     }
     thread.innerHTML = renderChatMessagesHtml(data.messages || []);
     thread.scrollTop = thread.scrollHeight;
-    if (banner) banner.hidden = !data.resumeRequested;
+    if (banner) banner.hidden = !data.resumeRequested || hasResumeBeenSent(data.job || (state.jobs || []).find(j => j.id === jobId));
     if (statusEl) { statusEl.className = "interact-status ok"; statusEl.textContent = `已同步最近 ${(data.messages || []).length} 条真实对话`; }
     if (data.job) {
       const idx = (state.jobs || []).findIndex(j => j.id === jobId);
@@ -731,7 +731,7 @@ function openDrawer(jobId, opts = {}) {
         <button id="btnFetchChat" class="btn btn-subtle btn-sm" type="button">拉取最新对话</button>
       </div>
 
-      <div class="resume-req-banner" id="dResumeReqBanner" ${job.resumeRequested ? "" : "hidden"}>
+      <div class="resume-req-banner" id="dResumeReqBanner" ${(job.resumeRequested && !hasResumeBeenSent(job)) ? "" : "hidden"}>
         <span>● 对方正在索要附件简历</span>
         <span>可直接选版本一键发送</span>
       </div>
@@ -821,17 +821,6 @@ function openDrawer(jobId, opts = {}) {
       <textarea id="dNotes" class="textarea" rows="3" placeholder="记录沟通重点、通勤评估或跟进计划…">${esc(job.notes || "")}</textarea>
     </div>
 
-    <div>
-      <div class="d-block-title">活动时间线</div>
-      <div class="timeline" id="dTimeline">
-        ${(job.timeline || []).slice().reverse().map(t => `
-          <div class="tl-item">
-            <div class="tl-time">${fmtTime(t.at)}</div>
-            <div>${esc(t.text)}</div>
-          </div>
-        `).join("") || `<div class="action-empty">暂无记录</div>`}
-      </div>
-    </div>
   `;
 
   if (isPlatformJob) {
@@ -903,7 +892,7 @@ function openDrawer(jobId, opts = {}) {
         if (activeJobId === jobId) {
           const updated = (state.jobs || []).find(j => j.id === jobId);
           if (updated && $("#dStage")) $("#dStage").value = updated.stage;
-          if (updated && $("#dResumeReqBanner")) $("#dResumeReqBanner").hidden = !updated.resumeRequested;
+          if (updated && $("#dResumeReqBanner")) $("#dResumeReqBanner").hidden = !updated.resumeRequested || hasResumeBeenSent(updated);
           if (updated && $("#dTimeline")) {
             $("#dTimeline").innerHTML = (updated.timeline || []).slice().reverse().map(t => `
               <div class="tl-item"><div class="tl-time">${fmtTime(t.at)}</div><div>${esc(t.text)}</div></div>
