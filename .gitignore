@@ -1,0 +1,27 @@
+# 个人数据与隐私文件（绝不提交）
+data.json
+data.json.*
+config.json
+resumes/
+*.pdf
+*.docx
+public/avatar.*
+templates/data.json
+templates/config.json
+templates/resumes/
+templates/public/avatar.*
+.env
+.env.*
+
+# 运行产物
+*.log
+monitor.lock
+*.tmp
+menubar/YaofanMenubar
+menubar/JobHubMenubar
+
+# 系统与编辑器
+.DS_Store
+node_modules/
+.idea/
+.vscode/

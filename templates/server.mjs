@@ -1,0 +1,615 @@
+#!/usr/bin/env node
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { spawn } from "node:child_process";
+import { fetchJobChat, sendJobReply, sendJobResume, focusChromeTab, isSystemHint } from "./chat-bridge.mjs";
+import { loadConfig, resumeMap, normalizeResumeKey, resumeLabel, scheduleMinutes } from "./config.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_PATH = path.join(__dirname, "data.json");
+const EXAMPLE_DATA_PATH = path.join(__dirname, "data.example.json");
+
+// 首次启动没有 data.json 时，自动生成一个空台账（不含示例岗位）。
+if (!fs.existsSync(DATA_PATH) && fs.existsSync(EXAMPLE_DATA_PATH)) {
+  const empty = JSON.parse(fs.readFileSync(EXAMPLE_DATA_PATH, "utf8"));
+  empty.jobs = [];
+  empty.meta.isExample = false;
+  fs.writeFileSync(DATA_PATH, JSON.stringify(empty, null, 2), "utf8");
+  console.log("[init] 已根据 data.example.json 创建空台账 data.json");
+}
+const PUBLIC_DIR = path.join(__dirname, "public");
+
+const MONITOR_PATH = path.join(__dirname, "monitor.mjs");
+
+// ---- Real scheduler: Asia/Shanghai, 09:00-22:30 at :00 and :30 ----
+let nextRunAtMs = null;
+let schedulerTimer = null;
+let monitorInFlight = null;
+
+function shWall(ms) {
+  return new Date(ms + 8 * 3600 * 1000);
+}
+
+function computeNextRunMs(nowMs = Date.now()) {
+  const sh = shWall(nowMs);
+  const y = sh.getUTCFullYear(), m = sh.getUTCMonth(), d = sh.getUTCDate();
+  const minutesNow = sh.getUTCHours() * 60 + sh.getUTCMinutes() + sh.getUTCSeconds() / 60 + sh.getUTCMilliseconds() / 60000;
+  const { start, end } = scheduleMinutes();
+  // wall-clock minutes -> epoch ms (Shanghai = UTC+8)
+  const at = (dayOffset, mins) => Date.UTC(y, m, d + dayOffset, 0, mins) - 8 * 3600 * 1000;
+  if (minutesNow < start) return at(0, start);
+  const step = scheduleMinutes().interval;
+  let slot = (Math.floor(minutesNow / step) + 1) * step;
+  if (slot < start) slot = start;
+  if (slot > end) return at(1, start);
+  return at(0, slot);
+}
+
+function isoShFromMs(ms) {
+  if (!ms) return null;
+  const sh = shWall(ms);
+  const pad = n => String(n).padStart(2, "0");
+  return `${sh.getUTCFullYear()}-${pad(sh.getUTCMonth() + 1)}-${pad(sh.getUTCDate())}T${pad(sh.getUTCHours())}:${pad(sh.getUTCMinutes())}:${pad(sh.getUTCSeconds())}+08:00`;
+}
+
+function spawnMonitor(trigger) {
+  if (monitorInFlight) return monitorInFlight.then(r => ({ ...r, joinedExisting: true }));
+  monitorInFlight = new Promise(resolve => {
+    const child = spawn(process.execPath, [MONITOR_PATH, `--trigger=${trigger}`], { cwd: __dirname });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", c => { stdout += c; });
+    child.stderr.on("data", c => { stderr += c; });
+    const killer = setTimeout(() => child.kill("SIGTERM"), 120000);
+    child.on("close", code => {
+      clearTimeout(killer);
+      let parsed = null;
+      try { parsed = JSON.parse(stdout); } catch {}
+      resolve({ code, parsed, stderr: stderr.slice(0, 500) });
+    });
+    child.on("error", err => {
+      clearTimeout(killer);
+      resolve({ code: -1, parsed: null, stderr: err.message });
+    });
+  }).finally(() => { monitorInFlight = null; });
+  return monitorInFlight;
+}
+
+function scheduleNext() {
+  if (schedulerTimer) clearTimeout(schedulerTimer);
+  nextRunAtMs = computeNextRunMs(Date.now());
+  const delay = Math.max(1000, nextRunAtMs - Date.now());
+  schedulerTimer = setTimeout(async () => {
+    const planned = nextRunAtMs;
+    try {
+      // If a manual run is in flight, wait for it rather than starting a concurrent reload.
+      if (monitorInFlight) await monitorInFlight.catch(() => {});
+      const r = await spawnMonitor("auto");
+      console.log(`[scheduler] auto run for ${isoShFromMs(planned)} -> exit ${r.code} ${r.parsed?.monitorMeta?.lastRun?.id || r.parsed?.error || r.stderr || ""}`);
+    } catch (err) {
+      console.error("[scheduler] error", err.message);
+    } finally {
+      scheduleNext();
+    }
+  }, delay);
+  console.log(`[scheduler] next auto monitor at ${isoShFromMs(nextRunAtMs)}`);
+}
+
+function monitorMetaForResponse(data) {
+  const meta = data.monitorMeta || { runSeq: 0, isRunning: false, lastRun: null, recentRuns: [] };
+  let lockRunning = false;
+  try {
+    const lock = JSON.parse(fs.readFileSync(path.join(__dirname, "monitor.lock"), "utf8"));
+    try { process.kill(lock.pid, 0); lockRunning = Date.now() - (lock.at || 0) < 180000; } catch {}
+  } catch {}
+  return {
+    ...meta,
+    isRunning: Boolean(meta.isRunning) || Boolean(monitorInFlight) || lockRunning,
+    nextRunAt: isoShFromMs(nextRunAtMs || computeNextRunMs()),
+    serverNow: nowIsoSh(),
+    schedule: (() => { const c = loadConfig(); return `每天 ${c.schedule.start}–${c.schedule.end} 每 ${c.schedule.intervalMinutes} 分钟自动巡检（北京时间）`; })()
+  };
+}
+
+const PORT = Number(process.env.PORT || loadConfig().port || 8788);
+const HOST = "127.0.0.1";
+
+function nowIsoSh() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  const sh = new Date(d.getTime() + 8 * 3600 * 1000);
+  return `${sh.getUTCFullYear()}-${pad(sh.getUTCMonth() + 1)}-${pad(sh.getUTCDate())}T${pad(sh.getUTCHours())}:${pad(sh.getUTCMinutes())}:${pad(sh.getUTCSeconds())}+08:00`;
+}
+
+function readData() {
+  return JSON.parse(fs.readFileSync(DATA_PATH, "utf8"));
+}
+
+function writeData(data) {
+  data.meta.updatedAt = nowIsoSh();
+  const tmp = DATA_PATH + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
+  fs.renameSync(tmp, DATA_PATH);
+}
+
+function normalizeKey(str) {
+  return (str || "")
+    .replace(/（.*?）|(.*?)/g, "")
+    .replace(/北京|上海|中国|有限公司|有限责任公司|股份有限公司/g, "")
+    .replace(/\s+/g, "")
+    .toLowerCase();
+}
+
+function computeDerived(data) {
+  const jobs = data.jobs || [];
+  const todayStr = nowIsoSh().slice(0, 10);
+  const nowMs = Date.now();
+
+  // Duplicate detection by normalized company + core title
+  const keyMap = new Map();
+  for (const j of jobs) {
+    if (j.isHistorical) continue;
+    const k = normalizeKey(j.company) + "::" + normalizeKey(j.title).slice(0, 6);
+    if (!keyMap.has(k)) keyMap.set(k, []);
+    keyMap.get(k).push(j.id);
+  }
+  const duplicateIds = new Set();
+  for (const ids of keyMap.values()) {
+    if (ids.length > 1) ids.forEach(id => duplicateIds.add(id));
+  }
+
+  const activeJobs = jobs.filter(j => !j.isHistorical && j.stage !== "passed");
+  const passedJobs = jobs.filter(j => !j.isHistorical && j.stage === "passed");
+  const historicalJobs = jobs.filter(j => j.isHistorical);
+
+  const todayApplied = activeJobs.filter(j => (j.appliedAt || "").startsWith(todayStr)).length;
+  const totalApplied = activeJobs.filter(j => j.stage !== "pending").length;
+  const readCount = activeJobs.filter(j => ["read_no_reply", "viewed", "replied"].includes(j.readStatus)).length;
+  const repliedCount = activeJobs.filter(j => j.readStatus === "replied" || ["replied", "interview", "offer"].includes(j.stage)).length;
+  const interviewCount = activeJobs.filter(j => ["interview", "offer"].includes(j.stage)).length;
+
+  // Resume A/B (or multi-version) comparison, driven by config.resumeVersions
+  const cfgForStats = loadConfig();
+  const resumeStats = {};
+  for (const v of cfgForStats.resumeVersions) resumeStats[v.key] = { total: 0, read: 0, replied: 0 };
+  for (const j of activeJobs) {
+    if (j.stage === "pending") continue;
+    const rv = normalizeResumeKey(j.resumeVersion, cfgForStats);
+    if (!resumeStats[rv]) resumeStats[rv] = { total: 0, read: 0, replied: 0 };
+    resumeStats[rv].total++;
+    if (["read_no_reply", "viewed", "replied"].includes(j.readStatus)) resumeStats[rv].read++;
+    if (j.readStatus === "replied" || ["replied", "interview", "offer"].includes(j.stage)) resumeStats[rv].replied++;
+  }
+
+  // Follow-up reminders: read > 48h no reply OR delivered > 72h unread
+  const followUps = [];
+  for (const j of activeJobs) {
+    if (j.stage === "replied" || j.stage === "interview" || j.stage === "offer" || j.stage === "pending") continue;
+    const refTime = Date.parse(j.lastStatusChangeAt || j.appliedAt || "");
+    if (!Number.isFinite(refTime)) continue;
+    const hours = (nowMs - refTime) / 3600000;
+    if (j.readStatus === "read_no_reply" && hours >= 48) {
+      followUps.push({ jobId: j.id, company: j.company, title: j.title, reason: `已读超 ${Math.floor(hours)} 小时未回复`, hours: Math.floor(hours) });
+    } else if (j.readStatus === "delivered" && hours >= 72) {
+      followUps.push({ jobId: j.id, company: j.company, title: j.title, reason: `投递超 ${Math.floor(hours / 24)} 天未读`, hours: Math.floor(hours) });
+    }
+  }
+
+  const urgentReplies = activeJobs.filter(j => (j.stage === "replied" || j.readStatus === "replied") && !["resume_sent", "sent_resume", "interview", "offer"].includes(j.stage) && !j.resumeSent);
+  const activeChats = activeJobs.filter(j =>
+    j.stage === "replied" ||
+    j.stage === "interview" ||
+    j.stage === "offer" ||
+    j.readStatus === "replied" ||
+    Boolean(j.resumeRequested) ||
+    (j.latestReply && !isSystemHint(j.latestReply))
+  );
+  const upcomingInterviews = activeJobs.filter(j => j.stage === "interview" || (j.interview && j.interview.time));
+  const pendingEmails = (data.emailQueue || []).filter(e => e.status === "queued");
+
+  return {
+    duplicateIds: Array.from(duplicateIds),
+    stats: {
+      todayApplied,
+      totalApplied,
+      readCount,
+      repliedCount,
+      interviewCount,
+      activeChatsCount: activeChats.length,
+      passedCount: passedJobs.length,
+      historicalCount: historicalJobs.length,
+      resumeStats
+    },
+    activeChats,
+    todayActions: {
+      urgentReplies,
+      followUps,
+      pendingEmails,
+      upcomingInterviews
+    }
+  };
+}
+
+function generateEmailDraft({ company, title, resumeVersion, notes }) {
+  const cfg = loadConfig();
+  const key = normalizeResumeKey(resumeVersion, cfg);
+  const ver = cfg.resumeVersions.find(v => v.key === key) || {};
+  const name = cfg.profile.displayName || "";
+  const intro = (ver.emailIntro || "").trim();
+  const lines = [
+    `您好，`,
+    `关注到贵司（${company || "贵司"}）正在招聘「${title || "相关岗位"}」，非常希望能有机会自荐。`,
+    intro && !intro.startsWith("（") ? intro : null,
+    notes ? `结合岗位要点（${notes.trim()}），我的过往实操经验与团队当前方向非常契合。` : null,
+    `附件附上我的个人简历（${ver.label || "简历"}），期待有机会进一步沟通。`,
+    `祝工作顺利！`,
+    name || null
+  ].filter(Boolean);
+  return { subject: `自荐｜${title || "相关岗位"}${name ? " - " + name : ""}`, body: lines.join("\n") };
+}
+
+function parseBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = "";
+    req.on("data", chunk => {
+      raw += chunk;
+      if (raw.length > 2 * 1024 * 1024) reject(new Error("Payload too large"));
+    });
+    req.on("end", () => {
+      if (!raw) return resolve({});
+      try { resolve(JSON.parse(raw)); } catch { reject(new Error("Invalid JSON")); }
+    });
+    req.on("error", reject);
+  });
+}
+
+function sendJson(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store"
+  });
+  res.end(body);
+}
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon"
+};
+
+const server = http.createServer(async (req, res) => {
+  const urlObj = new URL(req.url, `http://${HOST}:${PORT}`);
+  const pathname = urlObj.pathname;
+
+  try {
+    if (pathname === "/api/state" && req.method === "GET") {
+      const data = readData();
+      const cfg = loadConfig();
+      return sendJson(res, 200, { ...data, derived: computeDerived(data), monitorMeta: monitorMetaForResponse(data), config: { profile: cfg.profile, resumeVersions: cfg.resumeVersions, defaultResumeVersion: cfg.defaultResumeVersion } });
+    }
+
+    if (pathname === "/api/monitor/run" && req.method === "POST") {
+      let trigger = urlObj.searchParams.get("trigger") || "manual";
+      if (!["manual", "ai", "ari", "auto"].includes(trigger)) trigger = "manual";
+      const r = await spawnMonitor(trigger);
+      const data = readData();
+      const meta = monitorMetaForResponse(data);
+      if (!r.parsed || r.parsed.ok === false) {
+        const busy = Boolean(r.parsed?.busy) || r.code === 2;
+        return sendJson(res, busy ? 409 : 500, {
+          ok: false,
+          busy,
+          error: r.parsed?.error || r.stderr || "巡检进程失败",
+          monitorMeta: meta,
+          state: { ...data, derived: computeDerived(data), monitorMeta: meta }
+        });
+      }
+      return sendJson(res, 200, {
+        summary: r.parsed,
+        monitorMeta: meta,
+        state: { ...data, derived: computeDerived(data), monitorMeta: meta }
+      });
+    }
+
+    if (pathname === "/api/chrome/focus" && req.method === "POST") {
+      const body = await parseBody(req);
+      const r = focusChromeTab(body.platform);
+      return sendJson(res, r.ok ? 200 : 400, r);
+    }
+
+    if (pathname.startsWith("/api/jobs/") && pathname.endsWith("/chat") && req.method === "GET") {
+      const id = decodeURIComponent(pathname.slice("/api/jobs/".length, -"/chat".length));
+      const data = readData();
+      const job = data.jobs.find(j => j.id === id);
+      if (!job) return sendJson(res, 404, { ok: false, error: "未找到该岗位" });
+      const result = await fetchJobChat(job);
+      if (result.ok && !result.unsupported) {
+        let changed = false;
+        if (result.latestHrReply && !isSystemHint(result.latestHrReply) && result.latestHrReply !== job.latestReply) {
+          job.latestReply = result.latestHrReply;
+          job.readStatus = "replied";
+          if (job.stage === "greeted" || job.stage === "pending") job.stage = "replied";
+          changed = true;
+        } else if (isSystemHint(job.latestReply) && result.latestHrReply) {
+          job.latestReply = result.latestHrReply;
+          changed = true;
+        }
+        if (typeof result.resumeRequested === "boolean" && job.resumeRequested !== result.resumeRequested) {
+          job.resumeRequested = result.resumeRequested;
+          changed = true;
+        }
+        if (result.resumeSentInChat && !job.resumeSent) {
+          job.resumeSent = true;
+          changed = true;
+        }
+        job.lastChatSyncAt = nowIsoSh();
+        if (changed) writeData(data);
+        return sendJson(res, 200, { ...result, job, derived: computeDerived(data) });
+      }
+      return sendJson(res, result.ok ? 200 : 400, { ...result, job });
+    }
+
+    if (pathname.startsWith("/api/jobs/") && pathname.endsWith("/reply") && req.method === "POST") {
+      const id = decodeURIComponent(pathname.slice("/api/jobs/".length, -"/reply".length));
+      const body = await parseBody(req);
+      const text = String(body.text || "").trim();
+      if (!text) return sendJson(res, 400, { ok: false, error: "回复内容不能为空" });
+      const data = readData();
+      const job = data.jobs.find(j => j.id === id);
+      if (!job) return sendJson(res, 404, { ok: false, error: "未找到该岗位" });
+      const result = await sendJobReply(job, text);
+      if (!result.ok) return sendJson(res, 400, result);
+      const now = nowIsoSh();
+      job.lastStatusChangeAt = now;
+      job.timeline = job.timeline || [];
+      job.timeline.push({ at: now, type: "reply_sent", text: "直接回复 HR：" + text.slice(0, 120) });
+      if (result.latestHrReply && !isSystemHint(result.latestHrReply)) {
+        job.latestReply = result.latestHrReply;
+      }
+      writeData(data);
+      return sendJson(res, 200, { ok: true, messages: result.messages, job, derived: computeDerived(data) });
+    }
+
+    if (pathname.startsWith("/api/jobs/") && pathname.endsWith("/send-resume") && req.method === "POST") {
+      const id = decodeURIComponent(pathname.slice("/api/jobs/".length, -"/send-resume".length));
+      const body = await parseBody(req);
+      const resumeVersion = normalizeResumeKey(body.resumeVersion);
+      const data = readData();
+      const job = data.jobs.find(j => j.id === id);
+      if (!job) return sendJson(res, 404, { ok: false, error: "未找到该岗位" });
+      const result = await sendJobResume(job, resumeVersion);
+      if (!result.ok) return sendJson(res, 400, result);
+      if (!result.needsManualClick) {
+        const now = nowIsoSh();
+        job.resumeVersion = resumeVersion;
+        job.resumeSent = true;
+        job.resumeRequested = false;
+        if (!["interview", "offer"].includes(job.stage)) {
+          job.stage = "resume_sent";
+        }
+        job.lastStatusChangeAt = now;
+        job.timeline = job.timeline || [];
+        const label = resumeLabel(resumeVersion);
+        job.timeline.push({ at: now, type: "resume_sent", text: "已发送附件简历（" + label + "）" });
+        writeData(data);
+      }
+      return sendJson(res, 200, { ...result, job, derived: computeDerived(data) });
+    }
+
+    if (pathname.startsWith("/api/jobs/") && pathname.endsWith("/restore") && req.method === "POST") {
+      const id = decodeURIComponent(pathname.slice("/api/jobs/".length, -"/restore".length));
+      const data = readData();
+      const job = data.jobs.find(j => j.id === id);
+      if (!job) return sendJson(res, 404, { error: "Job not found" });
+      job.stage = "pending";
+      job.readStatus = "pending_send";
+      job.lastStatusChangeAt = nowIsoSh();
+      job.timeline.push({ at: job.lastStatusChangeAt, type: "restored", text: "从已Pass捞回至「待投」" });
+      writeData(data);
+      return sendJson(res, 200, { ok: true, job, derived: computeDerived(data) });
+    }
+
+    if (pathname.startsWith("/api/jobs/") && req.method === "PATCH") {
+      const id = decodeURIComponent(pathname.slice("/api/jobs/".length));
+      const patch = await parseBody(req);
+      const data = readData();
+      const job = data.jobs.find(j => j.id === id);
+      if (!job) return sendJson(res, 404, { error: "Job not found" });
+
+      const changes = [];
+      if (patch.stage && patch.stage !== job.stage) {
+        changes.push(`阶段：${job.stage} → ${patch.stage}`);
+        job.stage = patch.stage;
+        job.lastStatusChangeAt = nowIsoSh();
+      }
+      if (patch.readStatus && patch.readStatus !== job.readStatus) {
+        changes.push(`阅读状态：${job.readStatus} → ${patch.readStatus}`);
+        job.readStatus = patch.readStatus;
+        job.lastStatusChangeAt = nowIsoSh();
+      }
+      if (typeof patch.notes === "string") job.notes = patch.notes;
+      if (typeof patch.latestReply === "string") job.latestReply = patch.latestReply;
+      if (typeof patch.greeting === "string") job.greeting = patch.greeting;
+      if (typeof patch.passReason === "string") job.passReason = patch.passReason;
+      if (patch.resumeVersion) job.resumeVersion = patch.resumeVersion;
+      if (patch.interview && typeof patch.interview === "object") {
+        job.interview = { ...job.interview, ...patch.interview };
+        changes.push("更新约面/材料备忘");
+      }
+      if (changes.length > 0) {
+        job.timeline.push({ at: nowIsoSh(), type: "edit", text: changes.join("；") });
+      }
+      writeData(data);
+      return sendJson(res, 200, { ok: true, job, derived: computeDerived(data) });
+    }
+
+    if (pathname === "/api/email-queue" && req.method === "POST") {
+      const body = await parseBody(req);
+      if (!body.toEmail || !body.toEmail.includes("@")) {
+        return sendJson(res, 400, { error: "请填写有效的 HR 邮箱地址" });
+      }
+      const data = readData();
+      const now = nowIsoSh();
+      const resumeVersion = normalizeResumeKey(body.resumeVersion);
+      const resumeInfo = resumeMap()[resumeVersion] || { filename: "", path: "" };
+      const draft = generateEmailDraft({
+        company: body.company,
+        title: body.title,
+        resumeVersion,
+        notes: body.notes
+      });
+      const id = "email-" + crypto.randomBytes(4).toString("hex");
+      const jobId = "job-" + id;
+      const entry = {
+        id,
+        jobId,
+        toEmail: body.toEmail.trim(),
+        company: (body.company || "未填公司").trim(),
+        title: (body.title || "自荐岗位").trim(),
+        resumeVersion,
+        resumeFilename: resumeInfo.filename,
+        resumePath: resumeInfo.path,
+        notes: (body.notes || "").trim(),
+        subject: body.subject?.trim() || draft.subject,
+        draftBody: body.draftBody?.trim() || draft.body,
+        status: "queued",
+        createdAt: now,
+        sentAt: null
+      };
+      data.emailQueue = data.emailQueue || [];
+      data.emailQueue.unshift(entry);
+
+      data.jobs.unshift({
+        id: jobId,
+        platform: "email",
+        company: entry.company,
+        title: entry.title,
+        salary: "",
+        location: "邮箱直投",
+        hrName: entry.toEmail,
+        hrTitle: "HR 邮箱",
+        url: `mailto:${entry.toEmail}`,
+        resumeVersion,
+        stage: "pending",
+        readStatus: "pending_send",
+        riskTags: [],
+        passReason: "",
+        greeting: entry.draftBody,
+        latestReply: "",
+        appliedAt: now,
+        lastStatusChangeAt: now,
+        lastCheckedAt: now,
+        isHistorical: false,
+        interview: { time: "", location: "", salaryTalk: "", certSent: false, portfolioPending: false },
+        notes: `邮箱自荐直投队列｜收件人：${entry.toEmail}｜附件：${entry.resumeFilename}${entry.notes ? "｜备注：" + entry.notes : ""}`,
+        timeline: [
+          { at: now, type: "email_queued", text: `已加入邮箱自荐待发队列（收件人：${entry.toEmail}，附件：${entry.resumeFilename}）` }
+        ]
+      });
+
+      writeData(data);
+      return sendJson(res, 200, { ok: true, entry, state: { ...data, derived: computeDerived(data) } });
+    }
+
+    if (pathname.startsWith("/api/email-queue/") && req.method === "PATCH") {
+      const id = decodeURIComponent(pathname.slice("/api/email-queue/".length));
+      const patch = await parseBody(req);
+      const data = readData();
+      const entry = (data.emailQueue || []).find(e => e.id === id);
+      if (!entry) return sendJson(res, 404, { error: "Email entry not found" });
+      if (typeof patch.subject === "string") entry.subject = patch.subject;
+      if (typeof patch.draftBody === "string") entry.draftBody = patch.draftBody;
+      if (patch.status && patch.status !== entry.status) {
+        entry.status = patch.status;
+        if (patch.status === "sent") {
+          entry.sentAt = nowIsoSh();
+          const job = data.jobs.find(j => j.id === entry.jobId);
+          if (job) {
+            job.stage = "resume_sent";
+            job.readStatus = "delivered";
+            job.lastStatusChangeAt = entry.sentAt;
+            job.timeline.push({ at: entry.sentAt, type: "email_sent", text: `已通过邮箱发送自荐信与附件简历至 ${entry.toEmail}` });
+          }
+        }
+      }
+      writeData(data);
+      return sendJson(res, 200, { ok: true, entry, derived: computeDerived(data) });
+    }
+
+    if (pathname === "/api/gmail/sync" && req.method === "POST") {
+      const body = await parseBody(req);
+      const data = readData();
+      const now = nowIsoSh();
+      data.platforms.gmail = {
+        ...data.platforms.gmail,
+        status: body.status || "online",
+        lastChecked: now,
+        unreadCount: Number(body.unreadCount || 0),
+        newRepliesCount: Number(body.newRepliesCount || 0),
+        note: body.note || "邮箱联动正常"
+      };
+      writeData(data);
+      return sendJson(res, 200, { ok: true, gmail: data.platforms.gmail });
+    }
+
+    if (pathname === "/api/export/json" && req.method === "GET") {
+      const raw = fs.readFileSync(DATA_PATH, "utf8");
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": `attachment; filename="job-hub-backup-${nowIsoSh().slice(0, 10)}.json"`
+      });
+      return res.end(raw);
+    }
+
+    if (pathname === "/api/export/csv" && req.method === "GET") {
+      const data = readData();
+      const headers = ["平台", "公司", "岗位", "薪资", "区位", "对接人", "简历版本", "阶段", "阅读状态", "风险/Pass标签", "投递时间", "最新回复", "备注", "链接"];
+      const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = [headers.map(esc).join(",")];
+      for (const j of data.jobs) {
+        rows.push([
+          j.platform, j.company, j.title, j.salary, j.location, j.hrName,
+          resumeLabel(j.resumeVersion, loadConfig(), true),
+          j.stage, j.readStatus, (j.riskTags || []).join(" / "),
+          j.appliedAt || "", j.latestReply || "", j.notes || "", j.url || ""
+        ].map(esc).join(","));
+      }
+      res.writeHead(200, {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="job-hub-${nowIsoSh().slice(0, 10)}.csv"`
+      });
+      return res.end("\uFEFF" + rows.join("\n"));
+    }
+
+    // Static files
+    let filePath = path.join(PUBLIC_DIR, pathname === "/" ? "index.html" : pathname);
+    if (!filePath.startsWith(PUBLIC_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      if (pathname !== "/" && path.extname(pathname)) {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        return res.end("Not found");
+      }
+      filePath = path.join(PUBLIC_DIR, "index.html");
+    }
+    const ext = path.extname(filePath);
+    res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream" });
+    fs.createReadStream(filePath).pipe(res);
+  } catch (err) {
+    sendJson(res, 500, { error: err.message || "Internal error" });
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`Job Hub listening at http://${HOST}:${PORT}`);
+  scheduleNext();
+});

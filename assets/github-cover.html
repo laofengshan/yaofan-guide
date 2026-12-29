@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><style>
+@font-face{font-family:"KuaiLe";src:url("ZCOOLKuaiLe-Regular.ttf")}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1280px;height:640px;overflow:hidden}
+body{background:#F3F0E8;font-family:"Noto Sans CJK SC",sans-serif;color:#392C26;-webkit-font-smoothing:antialiased}
+.page{position:relative;width:1280px;height:640px;overflow:hidden;background:#F3F0E8}
+.bg{position:absolute;inset:0;width:100%;height:100%}
+.top{position:absolute;left:64px;top:46px;display:flex;align-items:center;gap:18px;z-index:4}
+.badge{transform:rotate(-4deg);background:#E96B45;color:#FFF9E9;font-family:KuaiLe;font-size:34px;line-height:1;padding:12px 22px 10px;border:3px solid #392C26;border-radius:20px 14px 22px 15px;box-shadow:4px 5px 0 #392C26;white-space:nowrap}
+.oss{font-size:20px;font-weight:700;letter-spacing:.5px;color:#365F78;border:2.5px dashed #365F78;border-radius:30px;padding:7px 16px 6px;background:#FBFAF6;white-space:nowrap;transform:rotate(1.5deg)}
+h1{position:absolute;left:64px;top:150px;z-index:3;font-family:KuaiLe;font-weight:400;white-space:nowrap}
+.l{display:block;width:max-content;line-height:1.1}
+.l1{font-size:92px;display:flex;align-items:center;transform:rotate(-1.5deg);transform-origin:left center}
+.ai{display:inline-flex;align-items:center;justify-content:center;color:#FFF9EB;background:#365F78;border:4px solid #392C26;border-radius:30px 22px 32px 22px;padding:0 16px;margin-right:16px;height:104px;font-family:"Arial Rounded MT Bold","Noto Sans CJK SC",sans-serif;font-weight:900;font-size:78px;letter-spacing:-2px;transform:rotate(-6deg);box-shadow:5px 6px 0 #392C26}
+.l2{font-size:66px;margin-top:30px;transform:rotate(.4deg)}
+.l3{font-size:66px;margin-top:18px;color:#D95132;transform:rotate(-1deg);transform-origin:left center}
+.mark{position:relative;display:inline-block;isolation:isolate}
+.mark svg{position:absolute;z-index:-1;left:-6px;bottom:-4px;width:calc(100% + 12px);height:30px;overflow:visible}
+.pills{position:absolute;left:64px;bottom:46px;display:flex;gap:14px;z-index:5}
+.pill{font-family:"Noto Sans CJK SC",sans-serif;font-weight:700;font-size:23px;line-height:1;padding:10px 18px 8px;border:2.5px solid #392C26;border-radius:40px;white-space:nowrap;background:#FBFAF6;box-shadow:3px 3px 0 #392C26}
+.pill:nth-child(1){background:#FFE174;transform:rotate(-2deg)}
+.pill:nth-child(2){transform:rotate(1.5deg)}
+.pill:nth-child(3){background:#C5DFD4;transform:rotate(-1deg)}
+.pill:nth-child(4){transform:rotate(2deg)}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #392C26;margin-right:3px;vertical-align:-1px}
+.g{background:#8DBD83}.r{background:#E96548}.y{background:#F2C14E}
+.board{position:absolute;z-index:3;right:48px;top:200px;width:440px;background:#FBFAF6;border:3px solid #392C26;border-radius:24px 18px 26px 20px;box-shadow:6px 7px 0 #392C26;transform:rotate(2deg);padding:18px 18px 16px}
+.bhead{display:flex;align-items:center;gap:7px;font-family:KuaiLe;font-size:22px;margin-bottom:12px}
+.bhead .sp{margin-left:auto;font-family:"Noto Sans CJK SC";font-size:14px;color:#6b584a;font-weight:600}
+.row{white-space:nowrap;display:flex;align-items:center;gap:10px;padding:9px 10px;border:2px solid #392C26;border-radius:12px;margin-top:8px;background:#F5EBD5;font-size:17px;font-weight:600}
+.row .v{white-space:nowrap;margin-left:auto;font-family:KuaiLe;font-size:17px;padding:2px 10px;border:2px solid #392C26;border-radius:14px;font-weight:400}
+.row.a{background:#E5EFE1}.row.a .v{background:#C5DFD4}
+.row.b{background:#FAE5D5}.row.b .v{background:#F7C8AE}
+.row .st{font-size:14px;color:#6b584a;font-weight:600}
+.person{position:absolute;z-index:5;right:150px;bottom:10px;width:150px;height:auto}
+.speech{position:absolute;z-index:6;right:236px;top:52px;width:236px;height:112px;transform:rotate(-4deg);display:flex;align-items:center;justify-content:center}
+.speech svg{position:absolute;inset:0;width:100%;height:140px;overflow:visible}
+.speech span{position:relative;font-family:KuaiLe;font-size:29px;line-height:1.2;text-align:center;margin-top:-6px}
+</style></head>
+<body><div class="page">
+<svg class="bg" viewBox="0 0 1280 640" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <filter id="paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="3" seed="8" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".10"/></feComponentTransfer><feBlend mode="multiply" in2="SourceGraphic"/></filter>
+ <pattern id="bluedots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="2.2" fill="#527F87" opacity=".23"/></pattern>
+</defs>
+<rect width="1280" height="640" fill="#F3F0E8"/>
+<rect width="1280" height="640" fill="#8b7355" filter="url(#paper)" opacity=".55"/>
+<path d="M800 150 C880 90 1180 80 1236 160 C1280 230 1250 520 1180 580 C1080 640 860 620 810 540 C770 470 750 210 800 150Z" fill="#BFD8D1"/>
+<path d="M812 162 C890 108 1168 100 1222 172 C1262 236 1236 508 1170 566 C1078 622 872 604 824 530 C788 466 766 216 812 162Z" fill="url(#bluedots)"/>
+<g fill="none" stroke="#392C26" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M770 96 Q776 116 796 122 Q776 128 770 148 Q764 128 744 122 Q764 116 770 96Z" fill="#FFDE71"/>
+ <path d="M1240 420 l0 24 M1228 432 l24 0"/>
+ <path d="M742 560 c14 -14 28 -10 32 2 c6 13 -12 20 -16 8 c-4 -9 13 -21 30 -14" stroke="#D95132"/>
+</g>
+</svg>
+
+<div class="top">
+  <div class="badge">「要饭指南」</div>
+  <div class="oss">Open-Source AI Agent Skill</div>
+</div>
+
+<h1>
+  <span class="l l1"><span class="ai">AI</span>本地求职中枢</span>
+  <span class="l l2">分公司类型<span class="mark"><svg viewBox="0 0 400 40" preserveAspectRatio="none"><path d="M3 14 Q100 4 200 10 T397 6 L392 32 Q280 40 180 34 T0 36Z" fill="#FFE16B"/></svg>投不同简历</span></span>
+  <span class="l l3">一岗一套话术，拒绝群发！</span>
+</h1>
+
+<div class="pills">
+  <span class="pill">BOSS / 猎聘 / 智联 / 邮箱</span>
+  <span class="pill"><i class="dot g"></i><i class="dot r"></i><i class="dot y"></i> 菜单栏心跳</span>
+  <span class="pill">巡检 0 Token</span>
+  <span class="pill">不越界代回 HR</span>
+</div>
+
+<div class="board">
+  <div class="bhead"><i class="dot g"></i> 投递台账 <span class="sp">上次巡检 16:30 · 下次 17:00</span></div>
+  <div class="row a"><span>A 类公司 · 活动策划</span><span class="st">已回复</span><span class="v">方向 A 版</span></div>
+  <div class="row b"><span>B 类公司 · 产品运营</span><span class="st">已读</span><span class="v">方向 B 版</span></div>
+  <div class="row"><span>C 类公司 · 项目助理</span><span class="st">通勤太远</span><span class="v">已跳过</span></div>
+</div>
+
+<div class="speech">
+  <svg viewBox="0 0 347 205" preserveAspectRatio="none"><path d="M49 9 C117 -1 250 2 303 13 C340 20 344 55 340 99 C338 143 318 161 278 165 L230 166 L181 199 L185 168 C123 172 65 170 34 157 C5 145 4 112 7 70 C9 30 20 15 49 9Z" fill="#FBFAF6" stroke="#392C26" stroke-width="4" stroke-linejoin="round"/></svg>
+  <span>HR 回复我，<br>我就亮红灯！</span>
+</div>
+<img class="person" src="q-character-haggard.png" alt="">
+</div></body></html>

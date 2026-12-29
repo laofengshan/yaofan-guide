@@ -1,0 +1,14 @@
+{
+  "name": "yaofan-guide",
+  "version": "0.1.0",
+  "private": true,
+  "description": "要饭指南 · 本地 AI 求职中枢（看板、定时巡检、菜单栏心跳）",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "init": "node init.mjs",
+    "demo": "node init.mjs --demo",
+    "start": "node server.mjs",
+    "monitor": "node monitor.mjs --trigger=manual"
+  }
+}

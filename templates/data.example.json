@@ -1,0 +1,167 @@
+{
+  "meta": {
+    "version": 1,
+    "updatedAt": "2026-01-01T09:00:00+08:00",
+    "isExample": true
+  },
+  "platforms": {
+    "boss": {
+      "key": "boss",
+      "name": "BOSS直聘",
+      "status": "unknown",
+      "lastChecked": null,
+      "unreadCount": 0,
+      "newRepliesCount": 0,
+      "note": "等待首次巡检"
+    },
+    "liepin": {
+      "key": "liepin",
+      "name": "猎聘",
+      "status": "unknown",
+      "lastChecked": null,
+      "unreadCount": 0,
+      "newRepliesCount": 0,
+      "note": "等待首次巡检"
+    },
+    "zhilian": {
+      "key": "zhilian",
+      "name": "智联招聘",
+      "status": "unknown",
+      "lastChecked": null,
+      "unreadCount": 0,
+      "newRepliesCount": 0,
+      "note": "等待首次巡检"
+    },
+    "gmail": {
+      "key": "gmail",
+      "name": "邮箱自荐联动",
+      "status": "unknown",
+      "lastChecked": null,
+      "unreadCount": 0,
+      "newRepliesCount": 0,
+      "note": "可选功能，等待接入"
+    }
+  },
+  "jobs": [
+    {
+      "salary": "12-18K",
+      "location": "示例城区",
+      "hrName": "示例 HR A",
+      "hrTitle": "招聘专员",
+      "url": "",
+      "riskTags": [],
+      "passReason": "",
+      "greeting": "您好，看到贵司产品运营岗位提到用户增长和活动策划，我之前负责过从方案到落地的完整流程，想了解一下团队目前最看重哪块能力？",
+      "latestReply": "",
+      "appliedAt": "2026-01-01T10:00:00+08:00",
+      "lastCheckedAt": null,
+      "isHistorical": false,
+      "interview": {
+        "time": "",
+        "location": "",
+        "salaryTalk": "",
+        "certSent": false,
+        "portfolioPending": false
+      },
+      "notes": "示例数据：已读未回",
+      "timeline": [
+        {
+          "at": "2026-01-01T10:00:00+08:00",
+          "type": "greeted",
+          "text": "已发送定制开场白"
+        }
+      ],
+      "id": "example-1",
+      "platform": "boss",
+      "company": "某互联网公司",
+      "title": "产品运营",
+      "resumeVersion": "version-b",
+      "stage": "greeted",
+      "readStatus": "read_no_reply",
+      "lastStatusChangeAt": "2026-01-01T15:00:00+08:00"
+    },
+    {
+      "salary": "10-15K",
+      "location": "示例城区",
+      "hrName": "示例 HR B",
+      "hrTitle": "HRBP",
+      "url": "",
+      "riskTags": [],
+      "passReason": "",
+      "greeting": "您好，我做过线下品牌活动和门店推广的执行统筹，对活动排期、供应商和现场控场比较熟，方便沟通一下这个岗位吗？",
+      "latestReply": "你好，方便发一份简历吗？",
+      "appliedAt": "2026-01-01T10:20:00+08:00",
+      "lastCheckedAt": null,
+      "isHistorical": false,
+      "interview": {
+        "time": "",
+        "location": "",
+        "salaryTalk": "",
+        "certSent": false,
+        "portfolioPending": false
+      },
+      "notes": "示例数据：HR 已回复，等待本人确认后再发简历",
+      "timeline": [
+        {
+          "at": "2026-01-01T10:20:00+08:00",
+          "type": "greeted",
+          "text": "已发送定制开场白"
+        },
+        {
+          "at": "2026-01-01T16:10:00+08:00",
+          "type": "reply",
+          "text": "HR 回复：你好，方便发一份简历吗？"
+        }
+      ],
+      "id": "example-2",
+      "platform": "liepin",
+      "company": "某运动品牌",
+      "title": "活动策划",
+      "resumeVersion": "version-a",
+      "stage": "replied",
+      "readStatus": "replied",
+      "lastStatusChangeAt": "2026-01-01T16:10:00+08:00"
+    },
+    {
+      "salary": "8-10K",
+      "location": "示例远郊",
+      "hrName": "示例 HR C",
+      "hrTitle": "",
+      "url": "",
+      "riskTags": [
+        "通勤太远"
+      ],
+      "passReason": "办公地点超出自己设定的通勤范围",
+      "greeting": "",
+      "latestReply": "",
+      "appliedAt": null,
+      "lastCheckedAt": null,
+      "isHistorical": false,
+      "interview": {
+        "time": "",
+        "location": "",
+        "salaryTalk": "",
+        "certSent": false,
+        "portfolioPending": false
+      },
+      "notes": "示例数据：按个人底线跳过，可随时捞回",
+      "timeline": [
+        {
+          "at": "2026-01-01T11:00:00+08:00",
+          "type": "passed",
+          "text": "初筛跳过：通勤太远"
+        }
+      ],
+      "id": "example-3",
+      "platform": "zhilian",
+      "company": "某咨询公司",
+      "title": "项目助理",
+      "resumeVersion": "version-b",
+      "stage": "passed",
+      "readStatus": "pending_send",
+      "lastStatusChangeAt": "2026-01-01T11:00:00+08:00"
+    }
+  ],
+  "emailQueue": [],
+  "monitorLogs": []
+}

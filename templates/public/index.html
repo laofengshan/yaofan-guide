@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>要饭指南 · 本地 AI 求职中枢</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img class="brand-mark" id="brandMark" src="/icon.svg" alt="要饭指南图标" />
+        <div class="brand-text">
+          <div class="brand-title">要饭指南</div>
+          <div class="brand-sub" id="brandSub">本地 AI 求职中枢</div>
+        </div>
+      </div>
+
+      <div class="health-strip" id="healthStrip" aria-label="三平台与邮箱健康状态"></div>
+
+      <div class="monitor-wrap" id="monitorWrap">
+        <button class="monitor-pill" id="btnMonitorPill" type="button" aria-haspopup="true" aria-expanded="false" title="点击查看真实巡检流水">
+          <span class="monitor-dot" id="monitorDot" aria-hidden="true"></span>
+          <span class="monitor-lines">
+            <span class="monitor-line" id="monitorLast">上次巡检 —</span>
+            <span class="monitor-line monitor-line-sub" id="monitorNext">下次 —</span>
+          </span>
+          <span class="monitor-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="monitor-popover" id="monitorPopover" hidden role="dialog" aria-label="真实巡检流水">
+          <div class="monitor-pop-head">
+            <div>
+              <div class="monitor-pop-title">真实巡检流水</div>
+              <div class="monitor-pop-sub" id="monitorPopSub">每次巡检都会静默刷新三平台标签页后再读取</div>
+            </div>
+            <span class="muted-tag" id="monitorPopSchedule"></span>
+          </div>
+          <div class="monitor-runs" id="monitorRuns"></div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-primary" id="btnMonitor" type="button">
+          <span class="btn-icon" aria-hidden="true">↻</span>
+          <span class="btn-label">立即巡检</span>
+        </button>
+        <button class="btn btn-ghost" id="btnCmdK" type="button" title="全局搜索 (⌘K)">
+          <span>搜索</span>
+          <kbd>⌘K</kbd>
+        </button>
+        <div class="export-wrap">
+          <button class="btn btn-ghost" id="btnExportMenu" type="button">导出</button>
+          <div class="popover" id="exportPopover" hidden>
+            <a href="/api/export/csv" class="popover-item">导出 CSV（Excel 直开）</a>
+            <a href="/api/export/json" class="popover-item">导出 JSON 完整备份</a>
+          </div>
+        </div>
+        <button class="btn btn-icon-only" id="btnTheme" type="button" title="切换浅色/深色主题" aria-label="切换主题">◐</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. 今日行动优先面板 -->
+    <section class="section" aria-labelledby="secToday">
+      <div class="section-head">
+        <div>
+          <h1 id="secToday" class="section-title">今日行动</h1>
+          <p class="section-desc">优先处理 HR 回复、二次跟进、待发自荐邮件与面试安排</p>
+        </div>
+        <button class="btn btn-subtle" id="btnQuickEmail" type="button">+ 新增邮箱自荐直投</button>
+      </div>
+      <div class="action-grid" id="todayActionsGrid"></div>
+    </section>
+
+    <!-- 1.5 正在沟通独立板块 -->
+    <section class="section" id="secActiveChatsWrap" aria-labelledby="secActiveChats">
+      <div class="section-head">
+        <div class="section-title-row">
+          <h2 id="secActiveChats" class="section-title">正在沟通</h2>
+          <span class="live-count-badge" id="activeChatsCount">0</span>
+        </div>
+        <p class="section-desc">聚焦已建立双向联系、HR 已回复或正在索要简历的岗位，点卡片即可在抽屉内直接回复或一键发简历</p>
+      </div>
+      <div class="active-chats-grid" id="activeChatsGrid"></div>
+    </section>
+
+    <!-- 2. 数据总览 + 两版简历对比 + 原生 SVG 漏斗 -->
+    <section class="section" aria-labelledby="secStats">
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="analytics-grid">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">两版简历效果对比</h2>
+            <span class="muted-tag">多版本简历对比</span>
+          </div>
+          <div id="resumeCompare"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">投递转化漏斗</h2>
+            <span class="muted-tag" id="funnelMeta">实时统计</span>
+          </div>
+          <div id="funnelChart" class="funnel-wrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 主台账区 -->
+    <section class="section" aria-labelledby="secWorkspace">
+      <div class="workspace-header">
+        <div class="tabs" role="tablist" id="mainTabs">
+          <button class="tab active" data-view="table" role="tab">表格视图</button>
+          <button class="tab" data-view="kanban" role="tab">6阶段泳道</button>
+          <button class="tab" data-view="passed" role="tab">已Pass与未投 <span class="tab-count" id="cntPassed">0</span></button>
+          <button class="tab" data-view="historical" role="tab">历史沟通 <span class="tab-count" id="cntHist">0</span></button>
+          <button class="tab" data-view="email" role="tab">邮箱自荐直投 <span class="tab-count" id="cntEmail">0</span></button>
+        </div>
+      </div>
+
+      <div class="filters-bar" id="filtersBar">
+        <select id="fPlatform" class="select" aria-label="按平台筛选">
+          <option value="all">全部平台</option>
+          <option value="boss">BOSS直聘</option>
+          <option value="liepin">猎聘</option>
+          <option value="zhilian">智联招聘</option>
+          <option value="email">邮箱直投</option>
+        </select>
+        <select id="fDate" class="select" aria-label="按日期筛选">
+          <option value="all">全部日期</option>
+          <option value="today">今天</option>
+          <option value="7d">近 7 天</option>
+        </select>
+        <select id="fStage" class="select" aria-label="按阶段筛选">
+          <option value="all">全部阶段</option>
+          <option value="pending">待投</option>
+          <option value="greeted">已打招呼</option>
+          <option value="resume_sent">已发简历</option>
+          <option value="replied">HR已回复</option>
+          <option value="interview">面试中</option>
+          <option value="offer">Offer</option>
+        </select>
+        <select id="fRead" class="select" aria-label="按阅读状态筛选">
+          <option value="all">全部阅读状态</option>
+          <option value="delivered">未读 / 已送达</option>
+          <option value="read_no_reply">已读未回</option>
+          <option value="viewed">已被查看</option>
+          <option value="replied">HR已回复</option>
+          <option value="pending_send">待发送</option>
+        </select>
+        <input id="fSearch" class="input search-inline" type="search" placeholder="筛选公司、岗位、HR、区位…" />
+      </div>
+
+      <div id="workspaceBody"></div>
+    </section>
+  </main>
+
+  <!-- 右侧单岗详情抽屉 -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="jobDrawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <div class="drawer-eyebrow" id="dPlatform"></div>
+        <h2 class="drawer-title" id="dTitle"></h2>
+        <div class="drawer-sub" id="dSub"></div>
+      </div>
+      <button class="btn btn-icon-only" id="btnCloseDrawer" type="button" aria-label="关闭抽屉">✕</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+    <div class="drawer-foot">
+      <a id="dExternalLink" class="btn btn-ghost" target="_blank" rel="noopener">打开原岗位 ↗</a>
+      <button id="btnSaveDrawer" class="btn btn-primary" type="button">保存修改</button>
+    </div>
+  </aside>
+
+  <!-- ⌘K 全局秒搜（零动画，即时响应） -->
+  <div class="cmdk-backdrop" id="cmdkBackdrop" hidden>
+    <div class="cmdk-dialog" role="dialog" aria-label="全局搜索">
+      <div class="cmdk-input-wrap">
+        <span class="cmdk-icon" aria-hidden="true">⌕</span>
+        <input id="cmdkInput" type="text" placeholder="搜索公司、岗位、HR、开场白、备注或 Pass 原因…" autocomplete="off" />
+        <kbd>ESC</kbd>
+      </div>
+      <div class="cmdk-list" id="cmdkList"></div>
+    </div>
+  </div>
+
+  <!-- Toast 通知栈（Sonner 风格） -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

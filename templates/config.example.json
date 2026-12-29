@@ -1,0 +1,44 @@
+{
+  "profile": {
+    "displayName": "",
+    "locationBase": "",
+    "subtitle": "本地 AI 求职中枢"
+  },
+  "resumeVersions": [
+    {
+      "key": "version-a",
+      "label": "方向 A 版",
+      "shortLabel": "方向 A",
+      "subtitle": "适合 A 类公司（例如：活动 / 项目执行类）",
+      "filename": "简历_方向A版.pdf",
+      "matchKeyword": "方向A",
+      "emailIntro": "（在这里写一段与方向 A 对应的个人经历介绍，用于自荐信草稿。）"
+    },
+    {
+      "key": "version-b",
+      "label": "方向 B 版",
+      "shortLabel": "方向 B",
+      "subtitle": "适合 B 类公司（例如：运营 / 综合类）",
+      "filename": "简历_方向B版.pdf",
+      "matchKeyword": "方向B",
+      "emailIntro": "（在这里写一段与方向 B 对应的个人经历介绍，用于自荐信草稿。）"
+    }
+  ],
+  "defaultResumeVersion": "version-a",
+  "liepinLoginMarkers": [
+    "我的首页"
+  ],
+  "schedule": {
+    "start": "09:00",
+    "end": "22:30",
+    "intervalMinutes": 30
+  },
+  "port": 8788,
+  "preferences": {
+    "targetRoles": [],
+    "targetCity": "",
+    "commuteNote": "",
+    "expectedSalary": "",
+    "avoidRules": []
+  }
+}
