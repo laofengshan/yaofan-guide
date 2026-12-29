@@ -332,8 +332,26 @@ Chrome 中已登录的招聘网页
 
 ## 更新日志
 
+- **2026-12-29 (v1.2.1)**：修复智联招聘索要简历卡片按钮拆成假气泡与误写最新回复的问题；过滤猎聘独立「未读/已读」角标气泡并修正发送方角色判定；移除抽屉底部冗余时间线、已发简历自动隐藏索要横幅、猎聘主动投递默认识别为已附带简历。详见 [CHANGELOG.md](./CHANGELOG.md)。
 - **2026-12-29 (v1.2.0)**：新增「全程最多复制粘贴 1 次」新手安装体系——4 步网页引导问卷（`/setup.html`）、一行命令安装脚本（`install.sh`）、macOS 零命令双击启动器（`双击启动-要饭指南.command`）、给 AI 助手的一句话安装口令；默认监听端口统一升级为 `5720`（支持 `http://localhost:5720` 与可选 `http://yaofan.720:5720`）。详见 [CHANGELOG.md](./CHANGELOG.md)。
 - **2026-12-29 (v1.1.0)**：打通猎聘内嵌 IM 真实会话抓取与防误匹配；红点判定改按最新发信方 `needsMyReply` 驱动；本地/云端巡检职责解耦；小饭盆新增缺窗黄点提醒与「一键恢复后台三平台窗口」；修复 BOSS 发送按钮 300ms 时序问题；补充三平台附件简历同步升级规范。详见 [CHANGELOG.md](./CHANGELOG.md)。
+
+## 多谢多谢
+
+「要饭指南」在构思功能、交互设计和低风控协作模式时，明确参考和借鉴了以下优秀的开源项目与设计规范，特此致谢，多谢多谢：
+
+### 求职看板与交互设计参考
+- [bacobjarton/Simple-Job-Search-Tracker](https://github.com/bacobjarton/Simple-Job-Search-Tracker) — 轻量化本地求职追踪与简洁台账设计思路
+- [OpenFuckJob/FuckJob](https://github.com/OpenFuckJob/FuckJob)（OfferFlow） — 多阶段求职泳道、转化漏斗与「今日行动」优先面板思路
+- [YanQuan-dozzy/Boss-Claw](https://github.com/YanQuan-dozzy/Boss-Claw) — 国内招聘平台本地化轻量协作工具理念
+- [zyangpm/Job-Track](https://github.com/zyangpm/Job-Track) — 表格 / 看板双视图切换、全局快捷键搜索与数据导出备份思路
+
+### 国内平台低风控副驾驶思路参考
+- [rockbenben/ai-job-search-cn](https://github.com/rockbenben/ai-job-search-cn) — 覆盖国内多平台的按需搜岗、打分与「AI 拟稿 + 人工确认发送」低风控模式
+- [qghjw1216-netizen/job-filter-assistant](https://github.com/qghjw1216-netizen/job-filter-assistant) — 被动分析岗位 JD 并生成定制化招呼语的副驾驶思路
+
+### 界面质感与设计工程参考
+- [emilkowalski/skills](https://github.com/emilkowalski/skills) — Emil Kowalski 的设计工程规范（排版层级、等宽数字 `tabular-nums`、柔和多层阴影与克制微交互）
 
 ## License
 
