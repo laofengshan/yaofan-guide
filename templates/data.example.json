@@ -163,5 +163,12 @@
     }
   ],
   "emailQueue": [],
-  "monitorLogs": []
+  "monitorLogs": [],
+  "settings": {
+    "discoveryEnabled": true,
+    "discoveryFrequency": "twice_daily",
+    "discoveryMorningTime": "10:00",
+    "discoveryAfternoonTime": "15:00",
+    "discoveryTimezone": "Asia/Shanghai"
+  }
 }

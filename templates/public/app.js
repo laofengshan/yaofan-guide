@@ -121,14 +121,18 @@ function applyBranding() {
 }
 
 async function fetchState() {
+  const revision = discoveryPreferenceRevision;
   const res = await fetch("/api/state");
-  state = await res.json();
+  const next = await res.json();
+  if (revision !== discoveryPreferenceRevision || discoverySaving) return;
+  state = next;
   applyBranding();
   renderAll();
 }
 
 function renderAll() {
   if (!state) return;
+  renderDiscoverySettings();
   renderMonitorPill();
   renderHealth();
   renderTodayActions();
@@ -680,13 +684,29 @@ async function loadDrawerChat(jobId, { silent = false } = {}) {
     const data = await res.json();
     if (activeJobId !== jobId) return;
     if (!res.ok || !data.ok) {
-      if (statusEl) { statusEl.className = "interact-status err"; statusEl.textContent = data.error || "拉取对话失败"; }
+      const errorStatus = $("#dInteractStatus") || statusEl;
+      if (errorStatus) { errorStatus.className = "interact-status err"; errorStatus.textContent = data.error || "拉取对话失败"; }
       return;
     }
-    thread.innerHTML = renderChatMessagesHtml(data.messages || []);
-    thread.scrollTop = thread.scrollHeight;
-    if (banner) banner.hidden = !data.resumeRequested || hasResumeBeenSent(data.job || (state.jobs || []).find(j => j.id === jobId));
-    if (statusEl) { statusEl.className = "interact-status ok"; statusEl.textContent = `已同步最近 ${(data.messages || []).length} 条真实对话`; }
+    const currentThread = $("#dChatThread") || thread;
+    const currentStatus = $("#dInteractStatus") || statusEl;
+    const currentBanner = $("#dResumeReqBanner") || banner;
+    const messages = Array.isArray(data.messages) ? data.messages : [];
+    if (!messages.length) {
+      const notice = data.error || "本次没有拉取到对话内容，请确认 Chrome 后台已打开对应招聘平台的消息页，然后重试。";
+      const hasExisting = Boolean(currentThread.querySelector('.chat-msg'));
+      if (!hasExisting) currentThread.innerHTML = '<div class="chat-empty">' + esc(notice) + '</div>';
+      if (currentStatus) {
+        currentStatus.className = "interact-status err";
+        currentStatus.textContent = notice + (hasExisting ? " 已保留当前显示的内容。" : "");
+      }
+      return;
+    }
+    currentThread.innerHTML = renderChatMessagesHtml(messages);
+    currentThread.scrollTop = currentThread.scrollHeight;
+    const currentJob = data.job || (state.jobs || []).find(j => j.id === jobId);
+    if (currentBanner) currentBanner.hidden = !(data.resumeRequested && !hasResumeBeenSent(currentJob));
+    if (currentStatus) { currentStatus.className = "interact-status ok"; currentStatus.textContent = "已同步最近 " + messages.length + " 条真实对话"; }
     if (data.job) {
       const idx = (state.jobs || []).findIndex(j => j.id === jobId);
       if (idx >= 0) state.jobs[idx] = data.job;
@@ -1368,9 +1388,11 @@ setInterval(() => { lastPollAt = Date.now(); fetchStateQuiet(); }, 20000);
 
 async function fetchStateQuiet() {
   try {
+    const revision = discoveryPreferenceRevision;
     const res = await fetch("/api/state", { cache: "no-store" });
     if (!res.ok) return;
     const next = await res.json();
+    if (revision !== discoveryPreferenceRevision || discoverySaving) return;
     const prevId = state?.monitorMeta?.lastRun?.id;
     state = next;
     const newId = state?.monitorMeta?.lastRun?.id;
@@ -1384,5 +1406,175 @@ async function fetchStateQuiet() {
     renderAll();
   } catch {}
 }
+
+function positionSettingsPopover() {
+  const pop = $("#settingsPopover");
+  const btn = $("#btnSettings");
+  pop.style.marginLeft = "";
+  pop.style.top = "";
+  if (window.innerWidth <= 480) {
+    pop.style.top = (btn.getBoundingClientRect().bottom + 8) + "px";
+  } else {
+    const rect = pop.getBoundingClientRect();
+    if (rect.left < 12) pop.style.marginLeft = (12 - rect.left) + "px";
+  }
+}
+
+function setSettingsOpen(open, keyboard = false) {
+  const pop = $("#settingsPopover");
+  const btn = $("#btnSettings");
+  if (open) {
+    $("#exportPopover").hidden = true;
+    toggleMonitorPopover(false);
+    renderDiscoverySettings();
+  }
+  pop.classList.toggle("instant", keyboard);
+  pop.hidden = !open;
+  btn.setAttribute("aria-expanded", String(open));
+  if (open) positionSettingsPopover();
+  else if (keyboard) btn.focus();
+}
+
+$("#btnSettings").addEventListener("click", e => {
+  e.stopPropagation();
+  setSettingsOpen($("#settingsPopover").hidden, e.detail === 0);
+});
+
+document.addEventListener("click", e => {
+  if (!$("#settingsPopover").hidden && !e.target.closest("#settingsWrap")) setSettingsOpen(false);
+}, true);
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("#settingsPopover").hidden) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    setSettingsOpen(false, true);
+  }
+}, true);
+
+window.addEventListener("resize", () => {
+  if (!$("#settingsPopover").hidden) positionSettingsPopover();
+});
+window.addEventListener("scroll", () => {
+  if (!$("#settingsPopover").hidden) positionSettingsPopover();
+}, { passive: true });
+
+
+/* ===== 定时广撒网设置 ===== */
+const DISCOVERY_DEFAULTS = {
+  discoveryEnabled: true,
+  discoveryFrequency: "twice_daily",
+  discoveryMorningTime: "10:00",
+  discoveryAfternoonTime: "15:00",
+  discoveryTimezone: "Asia/Shanghai"
+};
+let discoverySaving = false;
+let discoveryEditing = false;
+let discoveryPreferenceRevision = 0;
+
+function discoveryValues() {
+  return { ...DISCOVERY_DEFAULTS, ...(state?.settings || {}) };
+}
+
+function renderDiscoverySettings() {
+  const v = discoveryValues();
+  const active = v.discoveryEnabled && v.discoveryFrequency !== "manual";
+  document.querySelectorAll("[data-discovery-setting]").forEach(input => {
+    const key = input.dataset.discoverySetting;
+    if (input.type === "checkbox") input.checked = Boolean(active);
+    else if (document.activeElement !== input || !discoveryEditing) input.value = v[key];
+    const unusedTime =
+      (key === "discoveryMorningTime" && !active) ||
+      (key === "discoveryAfternoonTime" && (!active || v.discoveryFrequency !== "twice_daily"));
+    input.disabled = discoverySaving || unusedTime;
+  });
+  $("#discoveryMorningLabel").textContent = v.discoveryFrequency === "twice_daily" ? "上午收集时间" : "收集时间";
+  $("#discoveryAfternoonRow").hidden = v.discoveryFrequency !== "twice_daily";
+  let summary;
+  if (!active) {
+    summary = v.discoveryFrequency === "manual"
+      ? "当前仅手动收集。也可随时让 AI 助手手动收集新岗位。"
+      : "定时广撒网已关闭，仍可让 AI 助手随时手动收集。";
+  } else if (v.discoveryFrequency === "twice_daily") {
+    summary = "每天 " + v.discoveryMorningTime + " 和 " + v.discoveryAfternoonTime + " 各收集一次（北京时间）。";
+  } else if (v.discoveryFrequency === "daily") {
+    summary = "每天 " + v.discoveryMorningTime + " 收集一次（北京时间）。";
+  } else {
+    summary = "每两天在 " + v.discoveryMorningTime + " 收集一次（北京时间，以 2026-12-30 为起始日）。";
+  }
+  $("#discoverySummary").textContent = summary + " 由配置好定时任务的 AI 助手执行。";
+}
+
+async function saveDiscoverySettings(patch) {
+  discoverySaving = true;
+  discoveryEditing = false;
+  discoveryPreferenceRevision++;
+  if (typeof preferenceRevision !== "undefined") preferenceRevision++;
+  renderDiscoverySettings();
+  const save = async () => {
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch)
+      });
+      const out = await res.json();
+      if (!res.ok || !out.settings) throw new Error(out.error || "保存失败");
+      discoveryPreferenceRevision++;
+      if (typeof preferenceRevision !== "undefined") preferenceRevision++;
+      state = { ...(state || {}), settings: out.settings, derived: out.derived };
+      toast("广撒网设置已保存");
+    } catch (err) {
+      discoveryPreferenceRevision++;
+      if (typeof preferenceRevision !== "undefined") preferenceRevision++;
+      toast("设置未保存：" + (err.message || "请重试"));
+    } finally {
+      discoverySaving = false;
+      discoveryEditing = false;
+      // Restore the saved values even if the edited field still has focus.
+      document.querySelectorAll("[data-discovery-setting]").forEach(input => {
+        const value = discoveryValues()[input.dataset.discoverySetting];
+        if (input.type === "checkbox") input.checked = Boolean(value);
+        else input.value = value;
+      });
+      renderDiscoverySettings();
+    }
+  };
+  if (typeof settingsQueue !== "undefined") {
+    settingsQueue = settingsQueue.then(save);
+    await settingsQueue;
+  } else {
+    await save();
+  }
+}
+
+document.querySelectorAll("[data-discovery-setting]").forEach(input => {
+  input.addEventListener("input", () => { discoveryEditing = true; });
+  input.addEventListener("blur", () => {
+    discoveryEditing = false;
+    if (!discoverySaving) renderDiscoverySettings();
+  });
+  input.addEventListener("change", () => {
+    const key = input.dataset.discoverySetting;
+    const v = discoveryValues();
+    const value = input.type === "checkbox" ? input.checked : input.value;
+    let patch = { [key]: value };
+    if (input.type === "time" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+      discoveryEditing = false;
+      input.value = v[key];
+      renderDiscoverySettings();
+      toast("请选择有效的时间");
+      return;
+    }
+    if (key === "discoveryFrequency") {
+      patch.discoveryEnabled = value !== "manual";
+    } else if (key === "discoveryEnabled" && value && v.discoveryFrequency === "manual") {
+      patch.discoveryFrequency = "twice_daily";
+    }
+    saveDiscoverySettings(patch);
+  });
+});
+
+
 
 fetchState();

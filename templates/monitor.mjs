@@ -700,6 +700,11 @@ function applyResults(results, meta) {
     captcha: changes.captchaPlatforms
   };
 
+  if (fs.existsSync(DATA_PATH)) {
+    const latestSettings = readDataFile().settings;
+    if (latestSettings !== undefined) data.settings = latestSettings;
+    else delete data.settings;
+  }
   writeJsonAtomic(DATA_PATH, data);
 
   return {

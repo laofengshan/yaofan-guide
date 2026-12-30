@@ -57,6 +57,46 @@
             <a href="/api/export/json" class="popover-item">导出 JSON 完整备份</a>
           </div>
         </div>
+        <div class="settings-wrap" id="settingsWrap">
+          <button class="btn btn-ghost" id="btnSettings" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsPopover">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+            <span>设置</span>
+          </button>
+          <div class="settings-popover" id="settingsPopover" role="dialog" aria-labelledby="settingsTitle" hidden>
+            <div class="settings-head">
+              <div id="settingsTitle" class="settings-title">设置</div>
+              <span class="settings-caption">修改后自动保存</span>
+            </div>
+            <div class="settings-group" role="group" aria-labelledby="settingsDiscoveryTitle">
+              <div class="settings-group-title" id="settingsDiscoveryTitle">定时广撒网（新岗位收集）</div>
+              <label class="settings-row" for="setting-discoveryEnabled">
+                <span class="settings-text">
+                  <span class="settings-label">启用定时广撒网</span>
+                  <span class="settings-desc">只自动收集和筛选新岗位，不自动打招呼或发简历。</span>
+                </span>
+                <input class="settings-switch" type="checkbox" role="switch" id="setting-discoveryEnabled" data-discovery-setting="discoveryEnabled" />
+              </label>
+              <label class="settings-row" for="setting-discoveryFrequency">
+                <span class="settings-text"><span class="settings-label">广撒网频率</span></span>
+                <select class="settings-field settings-select" id="setting-discoveryFrequency" data-discovery-setting="discoveryFrequency">
+                  <option value="twice_daily" selected>上午一次、下午一次</option>
+                  <option value="daily">每天一次</option>
+                  <option value="every_2_days">隔天一次</option>
+                  <option value="manual">仅手动</option>
+                </select>
+              </label>
+              <label class="settings-row" id="discoveryMorningRow" for="setting-discoveryMorningTime">
+                <span class="settings-text"><span class="settings-label" id="discoveryMorningLabel">上午收集时间</span></span>
+                <input class="settings-field" type="time" step="60" id="setting-discoveryMorningTime" data-discovery-setting="discoveryMorningTime" value="10:00" required />
+              </label>
+              <label class="settings-row" id="discoveryAfternoonRow" for="setting-discoveryAfternoonTime">
+                <span class="settings-text"><span class="settings-label">下午收集时间</span></span>
+                <input class="settings-field" type="time" step="60" id="setting-discoveryAfternoonTime" data-discovery-setting="discoveryAfternoonTime" value="15:00" required />
+              </label>
+              <div class="settings-desc discovery-summary" id="discoverySummary" aria-live="polite"></div>
+              </div>
+        </div>
+        </div>
         <button class="btn btn-icon-only" id="btnTheme" type="button" title="切换浅色/深色主题" aria-label="切换主题">◐</button>
       </div>
     </div>

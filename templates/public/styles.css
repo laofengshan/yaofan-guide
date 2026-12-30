@@ -688,3 +688,69 @@ tbody tr { cursor: pointer; transition: background-color 120ms ease; }
   align-items: center;
   gap: 8px;
 }
+
+/* 设置面板 */
+.settings-wrap { position: relative; }
+.settings-wrap .btn svg { flex-shrink: 0; color: var(--text-secondary); }
+#btnSettings[aria-expanded="true"] { background: var(--surface-hover); }
+.settings-popover {
+  position: absolute; right: -42px; top: calc(100% + 8px);
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100vh - 100px); overflow-y: auto;
+  padding: 8px; background: var(--surface); color: var(--text);
+  border-radius: 16px; box-shadow: var(--shadow-lg); z-index: 50;
+  transform-origin: top right; opacity: 1; transform: scale(1);
+  transition: transform 180ms var(--ease-out), opacity 180ms var(--ease-out);
+}
+.settings-popover[hidden] { display: none; }
+@starting-style { .settings-popover { opacity: 0; transform: scale(0.97); } }
+.settings-popover.instant { transition: none; }
+.settings-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 8px 6px; }
+.settings-title { font-size: 14px; font-weight: 650; letter-spacing: -0.015em; }
+.settings-caption { font-size: 11.5px; color: var(--text-muted); }
+.settings-group + .settings-group { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
+.settings-group-title { padding: 8px 8px 4px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 8px; border-radius: 8px; cursor: pointer; transition: background-color 150ms ease; }
+.settings-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.settings-label { font-size: 13px; line-height: 1.45; color: var(--text); }
+.settings-desc { font-size: 11.5px; line-height: 1.4; color: var(--text-muted); }
+.settings-switch {
+  appearance: none; -webkit-appearance: none; position: relative;
+  flex: 0 0 auto; width: 36px; height: 22px; margin: 0;
+  border-radius: 999px; background: rgba(120,120,128,.32);
+  cursor: pointer; transition: background-color 180ms ease;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.04);
+}
+.settings-switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
+  border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.2), 0 0 0 .5px rgba(0,0,0,.06);
+  transform: translateX(0); transition: transform 180ms var(--ease-out);
+}
+.settings-switch:checked { background: #28a745; }
+.settings-switch:checked::after { transform: translateX(14px); }
+.settings-switch:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.settings-row.saving { cursor: progress; }
+.settings-row.saving .settings-switch { opacity: .7; }
+@media (hover: hover) and (pointer: fine) { .settings-row:hover { background: var(--surface-hover); } }
+.settings-foot { margin-top: 6px; padding: 10px 8px 5px; border-top: 1px solid var(--border); font-size: 11.5px; line-height: 1.5; color: var(--text-muted); }
+.stranger-tag { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; background: var(--blue-bg); color: var(--blue); font-size: 11.5px; font-weight: 550; line-height: 18px; }
+.chat-ignore-btn { margin-left: auto; color: var(--text-secondary); }
+@media (max-width: 480px) {
+  .settings-popover { position: fixed; top: auto; right: 16px; left: 16px; width: auto; transform-origin: top right; }
+  .topbar-actions { flex-wrap: wrap; }
+}
+
+.settings-field {
+  box-sizing: border-box; min-width: 0; height: 32px; padding: 4px 8px;
+  border: 1px solid var(--border-strong); border-radius: 8px;
+  background: var(--surface); color: var(--text); color-scheme: light;
+  font: inherit; font-size: 12.5px; font-variant-numeric: tabular-nums;
+  cursor: pointer; transition: border-color 150ms ease;
+}
+.settings-select { max-width: 65%; }
+.settings-field:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.settings-field:disabled { opacity: .5; cursor: default; }
+.discovery-summary { padding: 0 8px 8px; }
+#settingsPopover [hidden] { display: none !important; }
+[data-theme="dark"] .settings-field { color-scheme: dark; }

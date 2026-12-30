@@ -126,44 +126,63 @@ function selectConversationJs(platform, company, hrName) {
   const payload = JSON.stringify({ normC, normHr, rawCompany: company || "" });
 
   if (platform === "boss") {
-    return [
-      "(() => {",
-      "  const WS = new RegExp('[\\s\\u00a0]+', 'g');",
-      "  const PREFIX = new RegExp('^(已读|送达|未读)\\s+');",
-      "  const TRAILING_BTNS = new RegExp('\\s*(拒绝\\s*同意|同意\\s*拒绝|已同意|已拒绝)\\s*$');",
-      "  const els = Array.from(document.querySelectorAll('.chat-message .message-item, .message-list li.message-item'));",
-      "  const raw = els.slice(-14).map(el => {",
-      "    const cls = String(el.className || '');",
-      "    const time = (el.querySelector('.message-time, .time, [class*=time]')?.innerText || '').trim();",
-      "    let text = (el.innerText || '').replace(WS, ' ').trim();",
-      "    if (time && text.startsWith(time)) text = text.slice(time.length).trim();",
-      "    text = text.replace(PREFIX, '').trim();",
-      "    const btns = Array.from(el.querySelectorAll('.card-btn, button, a.btn')).map(b => ({",
-      "      txt: (b.innerText || '').trim(),",
-      "      disabled: b.classList.contains('disabled') || b.hasAttribute('disabled') || /disabled|gray/.test(b.className || '')",
-      "    })).filter(b => b.txt);",
-      "    let role = 'system';",
-      "    if (cls.includes('item-myself')) role = 'me';",
-      "    else if (cls.includes('item-friend')) {",
-      "      if (/你与该职位竞争者PK情况|查看详细分析/.test(text)) role = 'system';",
-      "      else role = 'hr';",
-      "    }",
-      "    const isResumeRequest = role === 'hr' && /我想要一份您的附件简历/.test(text);",
-      "    const hasAgreeBtn = isResumeRequest && btns.some(b => b.txt === '同意' && !b.disabled);",
-      "    const isResumeSent = /您的附件简历|已发送给Bo|附件简历.*已发送|\.pdf/i.test(text);",
-      "    if (isResumeRequest) text = text.replace(TRAILING_BTNS, '').trim();",
-      "    text = text.replace(/已发送给Bo\b/g, '已发送给Boss');",
-      "    return { role, time, text, isResumeRequest, hasAgreeBtn, isResumeSent };",
-      "  }).filter(m => m.text);",
-      "  let resumeRequested = false;",
-      "  let resumeSentInChat = false;",
-      "  for (const m of raw) {",
-      "    if (m.isResumeRequest && m.hasAgreeBtn) resumeRequested = true;",
-      "    if (m.isResumeSent) { resumeSentInChat = true; resumeRequested = false; }",
-      "  }",
-      "  return JSON.stringify({ ok: true, messages: raw.slice(-10), resumeRequested, resumeSentInChat });",
-      "})()"
-    ].join("\n");
+    return `(() => {
+      const target = ${payload};
+      if (!location.pathname.includes('/web/geek/chat')) {
+        return JSON.stringify({ ok: false, error: 'Chrome 中的 BOSS 标签页未停留在消息页（zhipin.com/web/geek/chat）' });
+      }
+      const clean = s => String(s || '').replace(/\\s+/g, '').toLowerCase();
+      const norm = s => String(s || '')
+        .replace(/（.*?）|\\(.*?\\)/g, '')
+        .replace(/北京|上海|中国|有限公司|有限责任公司|股份有限公司|科技|文化|体育|集团/g, '')
+        .replace(/\\s+/g, '').toLowerCase();
+      const wantName = clean(target.normHr);
+      const wantCompany = clean(target.rawCompany);
+      const els = Array.from(document.querySelectorAll('.friend-content'));
+      const candidates = [];
+      for (const el of els) {
+        const box = el.querySelector('.name-box');
+        const nameEl = el.querySelector('.name-text');
+        const name = (nameEl?.textContent || '').trim();
+        let company = '';
+        const explicit = el.querySelector('.company-name, .name-box .gray');
+        if (explicit) company = (explicit.textContent || '').trim();
+        else if (box) {
+          for (const child of Array.from(box.children)) {
+            if (child.classList.contains('vline')) break;
+            if (child !== nameEl && child.tagName === 'SPAN') {
+              company = (child.textContent || '').trim();
+              break;
+            }
+          }
+        }
+        const nc = norm(company);
+        const nameMatch = Boolean(wantName && clean(name) === wantName);
+        const companyMatch = Boolean(wantCompany && company && (
+          wantCompany === clean(company) ||
+          (target.normC && nc && (target.normC === nc || target.normC.includes(nc) || nc.includes(target.normC)))
+        ));
+        if ((!wantName && !wantCompany) ||
+            (wantName && !nameMatch) ||
+            (wantCompany && !companyMatch)) continue;
+        const exact = Number(Boolean(wantCompany && wantCompany === clean(company)));
+        candidates.push({ el, name, company, exact });
+      }
+      if (!candidates.length) {
+        return JSON.stringify({ ok: false, error: '在 BOSS 消息列表中未找到对应会话：' + [target.rawCompany, target.normHr].filter(Boolean).join(' · ') });
+      }
+      candidates.sort((a, b) => b.exact - a.exact);
+      const best = candidates[0];
+      if (candidates.length > 1 && candidates[1].exact === best.exact) {
+        return JSON.stringify({ ok: false, error: 'BOSS 消息列表中有多个匹配的会话，请在 BOSS 页面核对' });
+      }
+      const alreadySelected = best.el.classList.contains('selected');
+      if (!alreadySelected) {
+        best.el.scrollIntoView({ block: 'nearest' });
+        best.el.click();
+      }
+      return JSON.stringify({ ok: true, matched: best.name + ' · ' + best.company, name: best.name, company: best.company, alreadySelected });
+    })()`;
   }
 
   if (platform === "zhilian") {
@@ -224,12 +243,12 @@ function readMessagesJs(platform) {
   if (platform === "boss") {
     return `(() => {
       const els = Array.from(document.querySelectorAll('.chat-message .message-item, .message-list li.message-item'));
-      const raw = els.slice(-14).map(el => {
+      const raw = els.slice(-100).map(el => {
         const cls = String(el.className || '');
         const time = (el.querySelector('.message-time, .time, [class*=time]')?.innerText || '').trim();
-        let text = (el.innerText || '').replace(/\s+/g, ' ').trim();
+        let text = (el.innerText || '').replace(/\\s+/g, ' ').trim();
         if (time && text.startsWith(time)) text = text.slice(time.length).trim();
-        text = text.replace(/^(已读|送达|未读)\s+/, '').trim();
+        text = text.replace(/^(已读|送达|未读)\\s+/, '').trim();
         const btns = Array.from(el.querySelectorAll('.card-btn, button, a.btn')).map(b => ({
           txt: (b.innerText || '').trim(),
           disabled: b.classList.contains('disabled') || b.hasAttribute('disabled') || /disabled|gray/.test(b.className || '')
@@ -243,9 +262,10 @@ function readMessagesJs(platform) {
         }
         const isResumeRequest = role === 'hr' && /我想要一份您的附件简历/.test(text);
         const hasAgreeBtn = isResumeRequest && btns.some(b => b.txt === '同意' && !b.disabled);
-        const isResumeSent = role === 'me' && (/附件简历|\.pdf/i.test(text) || /已发送.*简历/.test(text));
+        const isResumeSent = (role === 'me' && (/附件简历|\\.pdf/i.test(text) || /已发送.*简历/.test(text))) ||
+          (role === 'system' && /您的附件简历.*已发送给\\s*Bo|对方已查看了您的附件简历/i.test(text));
         if (isResumeRequest) {
-          text = text.replace(/\s*拒绝\s*同意\s*$/, '').trim();
+          text = text.replace(/\\s*拒绝\\s*同意\\s*$/, '').trim();
         }
         return { role, time, text, isResumeRequest, hasAgreeBtn, isResumeSent };
       }).filter(m => m.text);
@@ -256,7 +276,7 @@ function readMessagesJs(platform) {
         if (m.isResumeRequest && m.hasAgreeBtn) resumeRequested = true;
         if (m.isResumeSent) { resumeSentInChat = true; resumeRequested = false; }
       }
-      return JSON.stringify({ ok: true, messages: raw.slice(-10), resumeRequested, resumeSentInChat });
+      return JSON.stringify({ ok: true, messages: raw.slice(-100), resumeRequested, resumeSentInChat });
     })()`;
   }
 
@@ -331,7 +351,74 @@ function extractLatestHrReply(messages) {
   return fallback;
 }
 
+function bossHeaderCheckJs(selected) {
+  const identity = JSON.stringify({ name: selected.name || "", company: selected.company || "" });
+  return `(() => {
+    const target = ${identity};
+    const clean = s => String(s || '').replace(/\\s+/g, '').toLowerCase();
+    const header = document.querySelector('.chat-conversation .top-info-content .base-info');
+    const name = (header?.querySelector('.name-text')?.textContent || '').trim();
+    let company = '';
+    if (header) {
+      for (const child of Array.from(header.children)) {
+        if (child.classList.contains('vline') || child.classList.contains('base-title')) break;
+        if (child.tagName === 'SPAN') {
+          company = (child.textContent || '').trim();
+          break;
+        }
+      }
+    }
+    const listMatches = Array.from(document.querySelectorAll('.friend-content.selected')).some(el =>
+      clean(el.querySelector('.name-text')?.textContent) === clean(target.name) &&
+      clean(el.querySelector('.name-box')?.textContent).includes(clean(target.company))
+    );
+    return Boolean(header && target.name && listMatches &&
+      clean(name) === clean(target.name) && clean(company) === clean(target.company));
+  })()`;
+}
+
+async function waitForBossConversation(patterns, selected, requireMessages = true) {
+  const probe = `(() => {
+    if (!${bossHeaderCheckJs(selected)}) return JSON.stringify({ ok: true, matches: false });
+    if (!${requireMessages ? "true" : "false"}) return JSON.stringify({ ok: true, matches: true });
+    const chat = JSON.parse(${readMessagesJs("boss")});
+    return JSON.stringify({ ...chat, matches: true });
+  })()`;
+  let previous = null;
+  let last = null;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    await sleep(attempt === 0 ? 400 : 350);
+    const parsed = parseChromeJson(runJsInChromeTab(patterns, probe), "BOSS直聘");
+    if (!parsed.ok) return parsed;
+    last = parsed;
+    if (!parsed.matches) {
+      previous = null;
+      continue;
+    }
+    if (!requireMessages) return parsed;
+    const signature = JSON.stringify(parsed.messages || []);
+    if (parsed.messages?.length && previous === signature) return parsed;
+    previous = signature;
+  }
+  if (!last?.matches) {
+    return { ok: false, error: "BOSS 尚未切换到对应 HR 的会话，请稍后重试", messages: [] };
+  }
+  return last;
+}
+
+let bossOperationQueue = Promise.resolve();
+function serializeBoss(job, operation) {
+  if (job?.platform !== "boss") return operation();
+  const pending = bossOperationQueue.then(operation, operation);
+  bossOperationQueue = pending.catch(() => {});
+  return pending;
+}
+
 export async function fetchJobChat(job) {
+  return serializeBoss(job, () => fetchJobChatInternal(job));
+}
+
+async function fetchJobChatInternal(job) {
   if (!job || job.platform === "email") {
     return { ok: true, unsupported: true, error: "邮箱直投岗位无平台即时聊天", messages: [], resumeRequested: false, resumeSentInChat: false, latestHrReply: "" };
   }
@@ -342,9 +429,15 @@ export async function fetchJobChat(job) {
   const sel = parseChromeJson(selRaw, pName);
   if (!sel.ok) return { ok: false, error: sel.error || "无法定位会话", messages: [] };
 
-  await sleep(650);
-  const msgRaw = runJsInChromeTab(patterns, readMessagesJs(job.platform));
-  const parsed = parseChromeJson(msgRaw, pName);
+  let parsed;
+  if (job.platform === "boss") {
+    parsed = await waitForBossConversation(patterns, sel, true);
+    if (!parsed.ok) return { ok: false, error: parsed.error || "读取聊天记录失败", messages: [] };
+  } else {
+    await sleep(650);
+    const msgRaw = runJsInChromeTab(patterns, readMessagesJs(job.platform));
+    parsed = parseChromeJson(msgRaw, pName);
+  }
   if (!parsed.ok) return { ok: false, error: parsed.error || "读取聊天记录失败", messages: [] };
 
   const messages = (Array.isArray(parsed.messages) ? parsed.messages : []).filter(m => m && m.text && !BUTTON_ONLY_RE.test(String(m.text).trim()));
@@ -360,6 +453,10 @@ export async function fetchJobChat(job) {
 }
 
 export async function sendJobReply(job, text) {
+  return serializeBoss(job, () => sendJobReplyInternal(job, text));
+}
+
+async function sendJobReplyInternal(job, text) {
   const cleanText = String(text || "").trim();
   if (!cleanText) return { ok: false, error: "回复内容不能为空" };
   if (!job || job.platform === "email") return { ok: false, error: "邮箱直投岗位不支持平台内直接回复" };
@@ -371,12 +468,20 @@ export async function sendJobReply(job, text) {
   const sel = parseChromeJson(selRaw, pName);
   if (!sel.ok) return { ok: false, error: sel.error || "无法定位会话" };
 
-  await sleep(600);
+  if (job.platform === "boss") {
+    const ready = await waitForBossConversation(patterns, sel, false);
+    if (!ready.ok) return { ok: false, error: ready.error || "BOSS 尚未切换到对应 HR 的会话" };
+  } else {
+    await sleep(600);
+  }
 
   const textJson = JSON.stringify(cleanText);
   let fillAndSendJs = "";
   if (job.platform === "boss") {
     const fillOnlyJs = `(() => {
+      if (!${bossHeaderCheckJs(sel)}) {
+        return JSON.stringify({ ok: false, error: 'BOSS 当前会话已变化，已停止发送，请重新拉取对话' });
+      }
       const txt = ${textJson};
       const input = document.querySelector('#chat-input, .chat-input[contenteditable=true], [contenteditable=true]');
       if (!input) return JSON.stringify({ ok: false, error: '未找到 BOSS 聊天输入框' });
@@ -398,6 +503,9 @@ export async function sendJobReply(job, text) {
     if (!fillRes.ok) return { ok: false, error: fillRes.error || "BOSS 填充输入失败" };
     await sleep(300);
     fillAndSendJs = `(() => {
+      if (!${bossHeaderCheckJs(sel)}) {
+        return JSON.stringify({ ok: false, error: 'BOSS 当前会话已变化，已停止发送，请重新拉取对话' });
+      }
       const sendBtn = document.querySelector('button.btn-send, .chat-controls button.btn-v2.btn-sure-v2');
       if (!sendBtn) return JSON.stringify({ ok: false, error: '未找到 BOSS 发送按钮' });
       if (sendBtn.classList.contains('disabled') || sendBtn.disabled) {
@@ -407,7 +515,7 @@ export async function sendJobReply(job, text) {
       return JSON.stringify({ ok: true });
     })()`;
   } else if (job.platform === "zhilian") {
-    fillAndSendJs = `(() => {
+    const fillJs = `(() => {
       const txt = ${textJson};
       const input = document.querySelector('textarea.im-sender__input, textarea');
       if (!input) return JSON.stringify({ ok: false, error: '未找到智联聊天输入框' });
@@ -417,9 +525,25 @@ export async function sendJobReply(job, text) {
       else input.value = txt;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: ' ' }));
+      return JSON.stringify({ ok: true });
+    })()`;
+    const fRaw = runJsInChromeTab(patterns, fillJs);
+    const fRes = parseChromeJson(fRaw, "智联招聘");
+    if (!fRes.ok) return { ok: false, error: fRes.error || "写入智联输入框失败" };
+    await sleep(350);
+    fillAndSendJs = `(() => {
       const sendBtn = document.querySelector('button.im-sender__send-btn') || Array.from(document.querySelectorAll('button')).find(b => (b.innerText || '').trim() === '发送');
       if (!sendBtn) return JSON.stringify({ ok: false, error: '未找到智联发送按钮' });
-      if (sendBtn.disabled) return JSON.stringify({ ok: false, error: '智联发送按钮当前不可用' });
+      if (sendBtn.disabled) {
+        const input = document.querySelector('textarea.im-sender__input, textarea');
+        if (input) {
+          input.focus();
+          input.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter', keyCode: 13 }));
+          return JSON.stringify({ ok: true, viaEnter: true });
+        }
+        return JSON.stringify({ ok: false, error: '智联发送按钮当前不可用' });
+      }
       sendBtn.click();
       return JSON.stringify({ ok: true });
     })()`;
@@ -466,6 +590,10 @@ export async function sendJobReply(job, text) {
 }
 
 export async function sendJobResume(job, resumeVersion) {
+  return serializeBoss(job, () => sendJobResumeInternal(job, resumeVersion));
+}
+
+async function sendJobResumeInternal(job, resumeVersion) {
   const cfg = loadConfig();
   const ver = normalizeResumeKey(resumeVersion, cfg);
   const verInfo = cfg.resumeVersions.find(v => v.key === ver) || {};
@@ -483,11 +611,19 @@ export async function sendJobResume(job, resumeVersion) {
   const sel = parseChromeJson(selRaw, pName);
   if (!sel.ok) return { ok: false, error: sel.error || "无法定位会话" };
 
-  await sleep(600);
+  if (job.platform === "boss") {
+    const ready = await waitForBossConversation(patterns, sel, false);
+    if (!ready.ok) return { ok: false, error: ready.error || "BOSS 尚未切换到对应 HR 的会话" };
+  } else {
+    await sleep(600);
+  }
 
   if (job.platform === "boss") {
     // Step 1: Click "同意" on resume request card if present, else click toolbar "发简历"
     const openDialogJs = `(() => {
+      if (!${bossHeaderCheckJs(sel)}) {
+        return JSON.stringify({ ok: false, error: 'BOSS 当前会话已变化，已停止发送，请重新拉取对话' });
+      }
       const items = Array.from(document.querySelectorAll('.chat-message .message-item')).reverse();
       for (const el of items) {
         if (/我想要一份您的附件简历/.test(el.innerText || '')) {
@@ -511,6 +647,9 @@ export async function sendJobResume(job, resumeVersion) {
 
     // Step 2: Check for restriction toast or choose-resume-dialog, select matching .list-item, try .btn-confirm
     const pickJs = `(() => {
+      if (!${bossHeaderCheckJs(sel)}) {
+        return JSON.stringify({ ok: false, error: 'BOSS 当前会话已变化，已停止发送，请重新拉取对话' });
+      }
       const kw = ${JSON.stringify(keyword)};
       const bodyTxt = (document.body.innerText || '');
       const dlg = document.querySelector('.choose-resume-dialog');

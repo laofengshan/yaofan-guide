@@ -129,7 +129,38 @@ function readData() {
   return JSON.parse(fs.readFileSync(DATA_PATH, "utf8"));
 }
 
-function writeData(data) {
+const DEFAULT_SETTINGS = {
+  discoveryEnabled: true,
+  discoveryFrequency: "twice_daily",
+  discoveryMorningTime: "10:00",
+  discoveryAfternoonTime: "15:00",
+  discoveryTimezone: "Asia/Shanghai"
+};
+
+function isValidSetting(key, value) {
+  if (!Object.hasOwn(DEFAULT_SETTINGS, key)) return false;
+  if (key === "discoveryFrequency") return ["daily", "twice_daily", "every_2_days", "manual"].includes(value);
+  if (key === "discoveryMorningTime" || key === "discoveryAfternoonTime") {
+    return typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) && value.length === 5;
+  }
+  if (key === "discoveryTimezone") return value === "Asia/Shanghai";
+  return typeof value === "boolean";
+}
+
+function getSettings(data) {
+  const result = { ...DEFAULT_SETTINGS };
+  for (const [key, value] of Object.entries(data?.settings || {})) {
+    if (!Object.hasOwn(DEFAULT_SETTINGS, key)) {
+      if (key !== "__proto__") result[key] = value;
+    } else if (isValidSetting(key, value)) result[key] = value;
+  }
+  return result;
+}
+
+function writeData(data, options = {}) {
+  // Preserve settings saved while an asynchronous operation was in progress.
+  const latest = fs.existsSync(DATA_PATH) ? readData() : {};
+  data.settings = options.updateSettings ? getSettings(data) : getSettings(latest);
   data.meta.updatedAt = nowIsoSh();
   const tmp = DATA_PATH + ".tmp";
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
@@ -297,7 +328,35 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/api/state" && req.method === "GET") {
       const data = readData();
       const cfg = loadConfig();
-      return sendJson(res, 200, { ...data, derived: computeDerived(data), monitorMeta: monitorMetaForResponse(data), config: { profile: cfg.profile, resumeVersions: cfg.resumeVersions, defaultResumeVersion: cfg.defaultResumeVersion } });
+      return sendJson(res, 200, { ...data, settings: getSettings(data), derived: computeDerived(data), monitorMeta: monitorMetaForResponse(data), config: { profile: cfg.profile, resumeVersions: cfg.resumeVersions, defaultResumeVersion: cfg.defaultResumeVersion } });
+    }
+
+    if (pathname === "/api/settings" && req.method === "GET") {
+      return sendJson(res, 200, { ok: true, settings: getSettings(readData()) });
+    }
+
+    if (pathname === "/api/settings" && req.method === "PATCH") {
+      let patch;
+      try { patch = await parseBody(req); }
+      catch { return sendJson(res, 400, { ok: false, error: "设置内容不是有效的 JSON" }); }
+      if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+        return sendJson(res, 400, { ok: false, error: "设置内容必须是对象" });
+      }
+      for (const [key, value] of Object.entries(patch)) {
+        if (!isValidSetting(key, value)) {
+          return sendJson(res, 400, { ok: false, error: "无效的设置项：" + key });
+        }
+      }
+      const data = readData();
+      const nextSettings = { ...getSettings(data), ...patch };
+      if (Object.keys(patch).some(key => key.startsWith("discovery")) &&
+          nextSettings.discoveryFrequency === "twice_daily" &&
+          nextSettings.discoveryMorningTime >= nextSettings.discoveryAfternoonTime) {
+        return sendJson(res, 400, { ok: false, error: "下午收集时间需要晚于上午收集时间" });
+      }
+      data.settings = nextSettings;
+      writeData(data, { updateSettings: true });
+      return sendJson(res, 200, { ok: true, settings: data.settings, derived: computeDerived(data) });
     }
 
     if (pathname === "/api/monitor/run" && req.method === "POST") {
@@ -409,6 +468,9 @@ end tell
       const job = data.jobs.find(j => j.id === id);
       if (!job) return sendJson(res, 404, { ok: false, error: "未找到该岗位" });
       const result = await fetchJobChat(job);
+      if (job.platform === "boss" && result.ok && !result.unsupported && (!Array.isArray(result.messages) || !result.messages.length)) {
+        return sendJson(res, 200, { ...result, messages: [], job, warning: "本次没有拉取到 BOSS 对话内容" });
+      }
       if (result.ok && !result.unsupported) {
         let changed = false;
         if (result.latestHrReply && !isSystemHint(result.latestHrReply) && result.latestHrReply !== job.latestReply) {
@@ -910,6 +972,15 @@ end tell
     sendJson(res, 500, { error: err.message || "Internal error" });
   }
 });
+
+if (fs.existsSync(DATA_PATH)) {
+  const initial = readData();
+  const normalized = getSettings(initial);
+  if (JSON.stringify(initial.settings) !== JSON.stringify(normalized)) {
+    initial.settings = normalized;
+    writeData(initial, { updateSettings: true });
+  }
+}
 
 server.listen(PORT, HOST, () => {
   console.log(`Job Hub listening at http://${HOST}:${PORT}`);
